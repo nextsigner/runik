@@ -61,6 +61,8 @@
             android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density"
             android:label="runik"
             android:launchMode="singleInstance"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
             android:alwaysRetainTaskState="true"
             android:screenOrientation="unspecified"
             android:exported="true">

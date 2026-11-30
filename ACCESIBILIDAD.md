@@ -67,3 +67,15 @@ property bool hayTalkback: typeof accesibilidad !== "undefined" && accesibilidad
 
 Con `hayTalkback` la app puede cambiar su interfaz: por ejemplo, mostrar botones
 grandes en lugar de gestos de deslizar, que TalkBack no deja pasar.
+
+## Ventanita flotante sobre otras apps (objeto global `ventana`)
+Runik soporta el modo **Imagen en imagen** de Android (el manifiesto tiene
+`android:supportsPictureInPicture="true"`). Android dibuja la ventanita y deja moverla,
+cambiarle el tamaño y cerrarla.
+
+| Miembro | Para qué |
+|---|---|
+| `ventana.pipDisponible` | `true` si el equipo lo soporta. |
+| `ventana.pip` | `true` mientras Runik está en la ventanita (la app puede ocultar sus botones). |
+| `ventana.entrarPiP(ancho, alto)` | Pasa a la ventanita con esa proporción (ej. `3, 4`). |
+| `ventana.autoPiP(true, ancho, alto)` | Al tocar Inicio, Runik pasa sola a la ventanita. `autoPiP(false)` lo apaga. |

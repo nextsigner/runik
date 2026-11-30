@@ -24,7 +24,8 @@ SOURCES += \
         swissephmanager.cpp \
         ul.cpp \
         unikargsproc.cpp \
-        unikqprocess.cpp
+        unikqprocess.cpp \
+        ventana.cpp
 
 RESOURCES += qml.qrc
 
@@ -58,7 +59,8 @@ HEADERS += \
     swissephmanager.h \
     ul.h \
     unikargsproc.h \
-    unikqprocess.h
+    unikqprocess.h \
+    ventana.h
 
 
 ###-----QUAZIP----->###

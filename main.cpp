@@ -10,6 +10,7 @@
 #include "swissephmanager.h"
 #include "androidshare.h"
 #include "accesibilidad.h"
+#include "ventana.h"
 
 int main(int argc, char *argv[])
 {
@@ -74,6 +75,10 @@ int main(int argc, char *argv[])
     // Accesibilidad (TalkBack) para las apps QML: ver ACCESIBILIDAD.md
     Accesibilidad accesibilidad;
     engine.rootContext()->setContextProperty("accesibilidad", &accesibilidad);
+
+    // Imagen en imagen (ventanita flotante sobre otras apps)
+    Ventana ventana;
+    engine.rootContext()->setContextProperty("ventana", &ventana);
 #ifdef Q_OS_ANDROID
     engine.addImportPath("assets:/modules");
 #else
