@@ -11,8 +11,51 @@
 #include <QCoreApplication>
 #endif
 
+#ifdef Q_OS_ANDROID
+// Voz de Android (android.speech.tts.TextToSpeech). Se crea una sola vez,
+// siempre desde el hilo principal de Android.
+static QJniObject s_voz;
+
+static void crearVoz()
+{
+    if (s_voz.isValid())
+        return;
+    QJniEnvironment env;
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    if (!ctx.isValid())
+        return;
+    s_voz = QJniObject("android/speech/tts/TextToSpeech",
+                       "(Landroid/content/Context;Landroid/speech/tts/TextToSpeech$OnInitListener;)V",
+                       ctx.object(), static_cast<jobject>(nullptr));
+    if (env.checkAndClearExceptions())
+        s_voz = QJniObject();
+}
+
+// Devuelve false si la voz todavía no terminó de iniciar.
+static bool hablarVoz(const QString &texto)
+{
+    crearVoz();
+    if (!s_voz.isValid())
+        return false;
+    QJniEnvironment env;
+    jint r = s_voz.callMethod<jint>("speak",
+                                    "(Ljava/lang/CharSequence;ILandroid/os/Bundle;Ljava/lang/String;)I",
+                                    QJniObject::fromString(texto).object<jstring>(),
+                                    jint(0), // QUEUE_FLUSH: corta lo anterior
+                                    static_cast<jobject>(nullptr),
+                                    QJniObject::fromString(QStringLiteral("runik")).object<jstring>());
+    if (env.checkAndClearExceptions())
+        return false;
+    return r == 0; // TextToSpeech.SUCCESS
+}
+#endif
+
 Accesibilidad::Accesibilidad(QObject *parent) : QObject(parent)
 {
+#ifdef Q_OS_ANDROID
+    // La voz tarda un momento en iniciar: se crea desde ya.
+    QNativeInterface::QAndroidApplication::runOnAndroidMainThread([]() { crearVoz(); });
+#endif
     // TalkBack se puede prender o apagar con la app abierta: se revisa cada 1,5 s.
     m_timer.setInterval(1500);
     connect(&m_timer, &QTimer::timeout, this, &Accesibilidad::actualizar);
@@ -93,6 +136,40 @@ void Accesibilidad::anunciar(const QString &texto, bool asertivo)
 #else
     Q_UNUSED(asertivo)
 #endif
+#endif
+}
+
+void Accesibilidad::decir(const QString &texto)
+{
+    if (texto.trimmed().isEmpty())
+        return;
+#ifdef Q_OS_ANDROID
+    QNativeInterface::QAndroidApplication::runOnAndroidMainThread([this, texto]() {
+        if (!hablarVoz(texto)) {
+            // Si la voz todavía estaba iniciando, se reintenta una vez.
+            // (el temporizador se arma en el hilo de Qt, no en el de Android)
+            QMetaObject::invokeMethod(this, [this, texto]() {
+                QTimer::singleShot(700, this, [texto]() {
+                    QNativeInterface::QAndroidApplication::runOnAndroidMainThread([texto]() { hablarVoz(texto); });
+                });
+            }, Qt::QueuedConnection);
+        }
+    });
+#else
+    qDebug() << "[Accesibilidad] decir:" << texto;
+#endif
+}
+
+void Accesibilidad::callar()
+{
+#ifdef Q_OS_ANDROID
+    QNativeInterface::QAndroidApplication::runOnAndroidMainThread([]() {
+        if (!s_voz.isValid())
+            return;
+        QJniEnvironment env;
+        s_voz.callMethod<jint>("stop", "()I");
+        env.checkAndClearExceptions();
+    });
 #endif
 }
 

@@ -11,6 +11,9 @@
 //   accesibilidad.activo          -> true si Qt tiene la accesibilidad encendida
 //   accesibilidad.anunciar(texto) -> TalkBack lee el texto en voz alta
 //   accesibilidad.abrirAjustes()  -> abre Ajustes > Accesibilidad de Android
+//   accesibilidad.decir(texto)    -> lo dice en voz alta con la voz de Android
+//                                    (TextToSpeech), aunque TalkBack esté apagado
+//   accesibilidad.callar()        -> corta lo que se esté diciendo
 //
 // Ver ACCESIBILIDAD.md para cómo hacer que una app QML responda a los gestos de TalkBack.
 
@@ -29,6 +32,9 @@ public:
     // asertivo=true interrumpe lo que TalkBack esté leyendo (solo escritorio, Qt 6.8+).
     Q_INVOKABLE void anunciar(const QString &texto, bool asertivo = false);
     Q_INVOKABLE void abrirAjustes();
+    // Voz propia (TextToSpeech de Android). No depende de TalkBack.
+    Q_INVOKABLE void decir(const QString &texto);
+    Q_INVOKABLE void callar();
     Q_INVOKABLE void actualizar();
 
 signals:
