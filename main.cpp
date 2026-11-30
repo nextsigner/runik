@@ -9,6 +9,7 @@
 #include "qmlerrorlogger.h"
 #include "swissephmanager.h"
 #include "androidshare.h"
+#include "accesibilidad.h"
 
 int main(int argc, char *argv[])
 {
@@ -69,6 +70,10 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty("engine", &engine);
     engine.rootContext()->setContextProperty("clipboard", &clipboard);
     engine.rootContext()->setContextProperty("AndroidShare", &androidShare);
+
+    // Accesibilidad (TalkBack) para las apps QML: ver ACCESIBILIDAD.md
+    Accesibilidad accesibilidad;
+    engine.rootContext()->setContextProperty("accesibilidad", &accesibilidad);
 #ifdef Q_OS_ANDROID
     engine.addImportPath("assets:/modules");
 #else

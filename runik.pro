@@ -16,6 +16,7 @@ android {
 DEFINES += QT_DISABLE_DEPRECATED_BEFORE=0x060000
 
 SOURCES += \
+        accesibilidad.cpp \
         androidshare.cpp \
         main.cpp \
         qmlerrorlogger.cpp \
@@ -49,6 +50,7 @@ else: unix:!android: target.path = /opt/$${TARGET}/bin
 !isEmpty(target.path): INSTALLS += target
 
 HEADERS += \
+    accesibilidad.h \
     androidshare.h \
     qmlclipboardadapter.h \
     qmlerrorlogger.h \
