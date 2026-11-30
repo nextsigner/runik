@@ -1,6 +1,8 @@
 #include "ventana.h"
 
 #include <QDebug>
+#include <QGuiApplication>
+#include <QScreen>
 
 #ifdef Q_OS_ANDROID
 #include <QCoreApplication>
@@ -44,7 +46,7 @@ Ventana::Ventana(QObject *parent) : QObject(parent)
         QJniEnvironment env;
         env.checkAndClearExceptions();
     }
-    m_timer.setInterval(700);
+    m_timer.setInterval(400);
     connect(&m_timer, &QTimer::timeout, this, &Ventana::revisar);
     m_timer.start();
 #endif
@@ -59,6 +61,27 @@ void Ventana::revisar()
     bool r = act.callMethod<jboolean>("isInPictureInPictureMode", "()Z");
     QJniEnvironment env;
     env.checkAndClearExceptions();
+
+    // Tamaño real de la vista de Android (píxeles físicos -> lógicos)
+    int a = 0, h = 0;
+    QJniObject win = act.callObjectMethod("getWindow", "()Landroid/view/Window;");
+    if (!env.checkAndClearExceptions() && win.isValid()) {
+        QJniObject vista = win.callObjectMethod("getDecorView", "()Landroid/view/View;");
+        if (!env.checkAndClearExceptions() && vista.isValid()) {
+            qreal dpr = QGuiApplication::primaryScreen() ? QGuiApplication::primaryScreen()->devicePixelRatio() : 1.0;
+            if (dpr <= 0) dpr = 1.0;
+            a = qRound(vista.callMethod<jint>("getWidth", "()I") / dpr);
+            h = qRound(vista.callMethod<jint>("getHeight", "()I") / dpr);
+            env.checkAndClearExceptions();
+        }
+    }
+    if (a > 0 && h > 0 && (a != m_ancho || h != m_alto)) {
+        m_ancho = a;
+        m_alto = h;
+        qDebug() << "[Ventana] tamaño:" << a << "x" << h;
+        emit tamanioChanged();
+    }
+
     if (r != m_pip) {
         m_pip = r;
         qDebug() << "[Ventana] PiP:" << r;
