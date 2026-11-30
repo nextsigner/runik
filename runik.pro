@@ -18,6 +18,7 @@ DEFINES += QT_DISABLE_DEPRECATED_BEFORE=0x060000
 SOURCES += \
         accesibilidad.cpp \
         androidshare.cpp \
+        instancias.cpp \
         main.cpp \
         qmlerrorlogger.cpp \
         row.cpp \
@@ -53,6 +54,7 @@ else: unix:!android: target.path = /opt/$${TARGET}/bin
 HEADERS += \
     accesibilidad.h \
     androidshare.h \
+    instancias.h \
     qmlclipboardadapter.h \
     qmlerrorlogger.h \
     row.h \
@@ -80,6 +82,8 @@ SOURCES += $$PWD/quazip/*.c
 DISTFILES += \
     android/AndroidManifest.xml \
     android/build.gradle \
+    android/src/org/unikode/runik/RunikInstancia2.java \
+    android/src/org/unikode/runik/RunikInstancia3.java \
     android/res/values/libs.xml \
     android/res/xml/qtprovider_paths.xml
 

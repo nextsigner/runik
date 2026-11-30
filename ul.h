@@ -579,6 +579,13 @@ public:
         if (jParam.isValid()) {
             return jParam.toString();
         }
+#else
+        // En escritorio: otra instancia lanzada con -runik_param=... (ver INSTANCIAS.md)
+        const QStringList args = QCoreApplication::arguments();
+        for (const QString &a : args) {
+            if (a.startsWith(QStringLiteral("-runik_param=")))
+                return a.mid(13);
+        }
 #endif
         return QString();
     }

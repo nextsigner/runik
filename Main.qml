@@ -38,6 +38,8 @@ Window {
     Settings{
         id: apps
         //fileName: unikObj.getPath(4)+'/runik.cfg'
+        // Cada instancia extra (ranuras 2 y 3) guarda su propia configuración
+        category: instancias.numero>1?'instancia'+instancias.numero:''
         property color backgroundColor: 'black'
         property color fontColor: 'white'
         property string uIdApp: ''
@@ -217,6 +219,25 @@ Window {
                         }
                         console.log(msg);
                         statusText.text=msg
+                    }
+                }
+                Button{
+                    id: btnOtraVentana
+                    text: 'Otra ventana'
+                    font.pixelSize: app.fs
+                    visible: instancias.disponible
+                    onClicked: {
+                        let param=paramOtraVentana()
+                        if(param===''){
+                            l('Escribí la url o el código de una app para abrirla en otra ventana.')
+                            return
+                        }
+                        let r=instancias.abrir(param)
+                        if(r>0){
+                            statusText.text='Abriendo en la ventana '+r+': '+param
+                        }else{
+                            l('No se pudo abrir otra ventana de Runik.')
+                        }
                     }
                 }
                 Button{
@@ -905,6 +926,33 @@ Window {
                 return
             }
         }
+    }
+    // Arma el pedido para abrir la app del campo de texto en otra instancia
+    // de Runik: "folder=..." si ya está descargada, si no "git=url".
+    function paramOtraVentana(){
+        let t=tiAppId.text.trim()
+        let url=''
+        if(t.indexOf('https:')===0){
+            url=t
+        }else{
+            for(var i=0;i<app.uAppsList.length;i++){
+                let args=app.uAppsList[i].split(' ')
+                if(args.length>2 && args[0]===t && t!=='0'){
+                    url=args[2].trim()
+                    break
+                }
+            }
+        }
+        if(url==='')return ''
+        if(url.endsWith('/'))url=url.slice(0, -1)
+        let m0=url.split('/')
+        let pn=m0[m0.length-1]
+        let folder=Qt.platform.os==='android'?unikObj.getPath(3)+'/runik':unikObj.getPath(4)+'/runik'
+        let folderQml=folder+'/'+pn+'-main'
+        if(unikObj.fileExist(folderQml+'/main.qml')){
+            return 'folder='+folderQml
+        }
+        return 'git='+url
     }
     function l(t){
         log.text+=t+'\n'

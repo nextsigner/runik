@@ -1,0 +1,68 @@
+# Varias instancias de Runik a la vez
+
+Runik puede tener hasta **3 apps QML abiertas al mismo tiempo**, por ejemplo
+`sistema-solar` en una ventana y `zoolar` en otra (pantalla dividida).
+
+## Cómo funciona
+
+- **Ranura 1**: el Runik de siempre (la actividad principal).
+- **Ranuras 2 y 3**: copias completas de Runik que corren cada una en su propio
+  proceso de Android (`org.unikode.runik:inst2` y `:inst3`), con su propio motor
+  QML, su propio directorio actual y sus propias rutas de módulos. Están
+  declaradas en `android/AndroidManifest.xml` y las clases están en
+  `android/src/org/unikode/runik/RunikInstancia2.java` y `RunikInstancia3.java`.
+- La app a abrir se pasa con el mismo extra `runik_param` que usan los accesos
+  directos (`folder=...` o `git=...`), así que `Main.qml` la carga igual que
+  desde un ícono.
+- Al abrir, Android intenta ponerla **al lado** de la actual (pantalla
+  dividida). Si el equipo no lo hace solo, se puede armar la pantalla dividida
+  desde el botón de apps recientes: cada ranura aparece como una tarjeta
+  aparte ("runik 2", "runik 3").
+- Si una ranura ya tiene una app abierta y se pide otra en esa ranura, la
+  anterior se cierra y arranca la nueva.
+
+## Desde la interfaz de Runik
+
+En `Main.qml` está el botón **Otra ventana**: abre la app escrita en el campo
+de texto (url de GitHub o código de la lista) en la primera ranura libre. Si
+la app ya está descargada usa la carpeta local; si no, la descarga.
+
+## Desde cualquier app QML
+
+El objeto global `instancias` está disponible en todas las apps:
+
+```qml
+// Abrir otro repo de GitHub en otra ventana
+instancias.abrirGit("https://github.com/nextsigner/zoolar")
+
+// Abrir una carpeta ya descargada (que tenga main.qml)
+instancias.abrirCarpeta(unik.getPath(3) + "/runik/sistema-solar-main")
+
+// Elegir la ranura (2 o 3)
+instancias.abrirGit("https://github.com/nextsigner/sistema-solar", 3)
+
+instancias.numero          // 1, 2 o 3: en qué ranura corre esta app
+instancias.maximo          // 3
+instancias.estaAbierta(2)  // true si la ranura 2 está corriendo
+instancias.cerrar(3)       // cierra la ranura 3
+```
+
+Las funciones `abrir...` devuelven el número de ranura usada (0 si falló).
+Para que una app funcione también en versiones viejas de Runik, conviene
+preguntar antes: `if (typeof instancias !== 'undefined') ...`
+
+## Escritorio (GNU/Linux)
+
+`instancias.abrir...` lanza otro proceso de Runik con
+`-runik_param=folder=...` (o `git=...`) y `-instancia=N`. No hay límite de
+ranuras en escritorio.
+
+## A tener en cuenta
+
+- Cada instancia usa memoria propia (Qt + QML + Quick3D por proceso).
+- La configuración de la pantalla de Runik (`Settings` de `Main.qml`) es
+  separada por ranura. Los `Settings` propios de cada app QML se comparten
+  entre instancias si las dos son la misma app.
+- Para sumar una ranura 4: copiar `RunikInstancia3.java` como
+  `RunikInstancia4.java`, copiar su bloque `<activity>` del manifest cambiando
+  `3` por `4`, y subir `maximo()` en `instancias.h`.

@@ -11,6 +11,7 @@
 #include "androidshare.h"
 #include "accesibilidad.h"
 #include "ventana.h"
+#include "instancias.h"
 
 int main(int argc, char *argv[])
 {
@@ -84,6 +85,10 @@ int main(int argc, char *argv[])
     // Imagen en imagen (ventanita flotante sobre otras apps)
     Ventana ventana;
     engine.rootContext()->setContextProperty("ventana", &ventana);
+
+    // Varias instancias de Runik a la vez (ranuras 2 y 3): ver INSTANCIAS.md
+    Instancias instancias;
+    engine.rootContext()->setContextProperty("instancias", &instancias);
 #ifdef Q_OS_ANDROID
     engine.addImportPath("assets:/modules");
 #else
