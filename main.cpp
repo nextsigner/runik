@@ -14,6 +14,11 @@
 
 int main(int argc, char *argv[])
 {
+    // Que Qt NO detenga su bucle de eventos cuando Android pausa la app
+    // (p. ej. en la ventanita de imagen en imagen): así la cámara y la
+    // interfaz siguen funcionando mientras Runik flota sobre otras apps.
+    qputenv("QT_BLOCK_EVENT_LOOPS_WHEN_SUSPENDED", "0");
+
     // 1. FUERZA el backend gráfico de OpenGL para Quick3D ANTES de crear la app
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
 

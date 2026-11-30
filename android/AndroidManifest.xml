@@ -79,6 +79,12 @@
             <meta-data
                 android:name="android.app.arguments"
                 android:value="-- %%INSERT_APP_ARGUMENTS%% --" />
+
+            <!-- Mantener el bucle de eventos de Qt en marcha con la app pausada
+                 (necesario para la ventanita de imagen en imagen) -->
+            <meta-data
+                android:name="android.app.background_running"
+                android:value="true" />
         </activity>
 
         <provider
