@@ -28,23 +28,229 @@ Window {
     height: Qt.platform.os==='android'?480:1080
     visible: true
     title: !isRunikStart?"Runik":"Runik!"
-    color: apps.backgroundColor
+    color: app.cFondo
     property int version: 1
     property string uParams: ''
     property bool dev: false
-    property int fs: width*0.035
+    // Tamaño base de letras y componentes. Con la pantalla acostada (por
+    // ejemplo el celular en la TV con Roku/Smart Connect) se achica a la mitad.
+    property real escalaApaisado: 0.5
+    property bool apaisado: width>height
+    property int fs: (apaisado?width*0.035*escalaApaisado:width*0.035)*apps.escalaTexto
     property var uAppsList: []
-    property bool isRunikStart: false
+    // Texto de los términos y condiciones
+    property string textoTerminos: '<b>TÉRMINOS Y CONDICIONES DE USO DE RUNIK</b><br>'
+        +'Última actualización: 30 de noviembre de 2026<br><br>'
+        +'<b>1. Aceptación.</b> Runik es una aplicación desarrollada y firmada por <b>Ricardo Martín Pizarro</b> (en adelante, el Desarrollador). '
+        +'Al tocar Acepto declarás que leíste y aceptás estos términos. Si no los aceptás, no podés usar Runik.<br><br>'
+        +'<b>2. Qué es Runik.</b> Runik es una herramienta que descarga y ejecuta aplicaciones escritas en QML (en adelante, aplicaciones internas) '
+        +'publicadas en repositorios de terceros, por ejemplo GitHub. Cada aplicación interna es creada, publicada y mantenida por su propio autor.<br><br>'
+        +'<b>3. Uso bajo tu propio riesgo.</b> Runik se ofrece en forma gratuita, tal cual y según disponibilidad, sin garantías de ningún tipo, '
+        +'expresas o implícitas: ni de funcionamiento, compatibilidad, disponibilidad, seguridad o exactitud, ni de que esté libre de errores. '
+        +'El uso de Runik y de cualquier aplicación interna es a exclusivo riesgo y responsabilidad de quien lo hace.<br><br>'
+        +'<b>4. Aplicaciones internas de terceros.</b> El Desarrollador no revisa, no controla, no aprueba ni se hace responsable de las aplicaciones internas '
+        +'que se ejecuten dentro de Runik, ni de su código, contenido, funcionamiento, datos que recolecten o usos que hagan de los permisos del equipo. '
+        +'La responsabilidad por cada aplicación interna es exclusiva de su autor. Ejecutá solo aplicaciones de fuentes en las que confíes.<br><br>'
+        +'<b>5. Permisos del equipo.</b> Para que las aplicaciones internas funcionen, Runik puede pedir acceso a internet, almacenamiento, cámara, micrófono '
+        +'y ubicación. Esos permisos quedan disponibles para las aplicaciones internas que decidas ejecutar. Podés quitarlos en cualquier momento desde los ajustes de Android.<br><br>'
+        +'<b>6. Responsabilidad de los programadores.</b> Quien publique o distribuya aplicaciones para Runik es el único responsable de ellas y se compromete a: '
+        +'cumplir las leyes vigentes, incluida la Ley 25.326 de Protección de Datos Personales; respetar los derechos de terceros, como la propiedad intelectual y la privacidad; '
+        +'no usar Runik para distribuir software malicioso, engañar a usuarios, obtener datos sin consentimiento ni cometer actos ilícitos; '
+        +'y mantener indemne al Desarrollador frente a cualquier reclamo, daño o gasto que se derive de sus aplicaciones o de su uso de Runik.<br><br>'
+        +'<b>7. Limitación de responsabilidad.</b> En la máxima medida permitida por la ley, el Desarrollador no será responsable por daños directos o indirectos, '
+        +'lucro cesante, pérdida de datos, daños a equipos o cualquier otro perjuicio derivado del uso, del mal uso o de la imposibilidad de usar Runik '
+        +'o las aplicaciones internas, ya sea por parte del usuario, de otros programadores o de terceros.<br><br>'
+        +'<b>8. Información de las aplicaciones.</b> Los resultados que muestren las aplicaciones internas, por ejemplo cálculos astronómicos o astrológicos, '
+        +'tienen fines informativos y de entretenimiento, y no reemplazan el asesoramiento de un profesional.<br><br>'
+        +'<b>9. Licencias de software libre.</b> Runik usa componentes de software libre, detallados en Acerca de. '
+        +'Estos términos no limitan los derechos que te otorgan esas licencias.<br><br>'
+        +'<b>10. Cambios.</b> El Desarrollador puede modificar estos términos. La versión vigente estará siempre disponible en el menú de Runik.<br><br>'
+        +'<b>11. Ley aplicable.</b> Estos términos se rigen por las leyes de la República Argentina. Si alguna cláusula fuera considerada inválida, '
+        +'las demás seguirán vigentes. Nada de lo aquí escrito limita los derechos que la ley reconoce al usuario y que no pueden renunciarse.<br><br>'
+        +'<b>12. Contacto.</b> Ricardo Martín Pizarro: '
+        +'<a href="mailto:nextsigner@gmail.com">nextsigner@gmail.com</a> · WhatsApp '
+        +'<a href="https://wa.me/5491138024370">+54 9 11 3802-4370</a>'
+    // Tema oscuro: fondo negro, verde Matrix y botones verdes con letras negras
+    property color cFondo: '#000000'
+    property color cVerde: '#00ff41'
+    property color cTexto: cVerde
+    property color cTextoBoton: '#000000'
+    // Varias instancias de Runik (ver INSTANCIAS.md en el repo runik).
+    // En una APK vieja sin el objeto "instancias" queda en 1 y sin botón.
+    property bool hayInstancias: typeof instancias!=='undefined'
+    property int nInstancia: hayInstancias?instancias.numero:1
+    // Se da cuenta sola: true si este archivo no es el Main.qml interno de la
+    // APK (o sea, no se llama Main.qml y no está dentro de qrc:/)
+    property bool isRunikStart: esRunikStart()
+    // Botón del tema: verde Matrix con letras negras
+    component BotonVerde: Button{
+        id: bv
+        font.pixelSize: app.fs
+        contentItem: Text{
+            text: bv.text
+            font: bv.font
+            color: app.cTextoBoton
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+        background: Rectangle{
+            implicitWidth: app.fs*4
+            implicitHeight: app.fs*2
+            radius: app.fs*0.3
+            color: bv.down?Qt.darker(app.cVerde, 1.5):(bv.hovered?Qt.lighter(app.cVerde, 1.2):app.cVerde)
+            opacity: bv.enabled?1.0:0.4
+        }
+    }
+    // Botón redondo verde con ícono dibujado y cartel (tip) al pasar el mouse.
+    // "dibujar" es una función (ctx, ancho, alto) que pinta el ícono en negro.
+    component BotonRedondo: Rectangle{
+        id: br
+        property string tip: ''
+        property var dibujar: function(ctx, w, h){}
+        signal pulsado()
+        width: app.fs*2.72
+        height: width
+        radius: width*0.5
+        color: maBr.pressed?Qt.darker(app.cVerde, 1.5):(maBr.containsMouse?Qt.lighter(app.cVerde, 1.2):app.cVerde)
+        Accessible.role: Accessible.Button
+        Accessible.name: br.tip
+        Accessible.onPressAction: br.pulsado()
+        Canvas{
+            id: cvBr
+            anchors.fill: parent
+            anchors.margins: parent.width*0.22
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onPaint: {
+                let ctx=getContext('2d')
+                ctx.reset()
+                ctx.strokeStyle=app.cTextoBoton
+                ctx.fillStyle=app.cTextoBoton
+                ctx.lineWidth=Math.max(2, width*0.13)
+                ctx.lineCap='round'
+                ctx.lineJoin='round'
+                br.dibujar(ctx, width, height)
+            }
+        }
+        MouseArea{
+            id: maBr
+            anchors.fill: parent
+            hoverEnabled: true
+            onClicked: br.pulsado()
+        }
+        Timer{
+            id: tTip
+            interval: 450
+            running: maBr.containsMouse && !maBr.pressed && br.tip!==''
+        }
+        // Cartel a la izquierda del botón
+        Rectangle{
+            visible: maBr.containsMouse && !tTip.running && br.tip!=='' && !maBr.pressed
+            z: 50
+            width: txtTip.contentWidth+app.fs
+            height: txtTip.contentHeight+app.fs*0.6
+            radius: app.fs*0.25
+            color: app.cFondo
+            border.width: 1
+            border.color: app.cVerde
+            anchors.right: parent.left
+            anchors.rightMargin: app.fs*0.5
+            anchors.verticalCenter: parent.verticalCenter
+            Text{
+                id: txtTip
+                text: br.tip
+                font.pixelSize: app.fs*0.9
+                color: app.cVerde
+                anchors.centerIn: parent
+            }
+        }
+    }
+    // Ventana de información (Acerca de, Contacto)
+    component PanelInfo: Rectangle{
+        id: pi
+        property string titulo: ''
+        property string texto: ''
+        default property alias botones: filaBotones.data
+        visible: false
+        z: 30
+        color: app.cFondo
+        border.width: 2
+        border.color: app.cVerde
+        radius: app.fs*0.5
+        anchors.fill: parent
+        anchors.topMargin: app.fs+areaSegura.arriba
+        anchors.bottomMargin: app.fs+areaSegura.abajo
+        anchors.leftMargin: app.fs+areaSegura.izquierda
+        anchors.rightMargin: app.fs+areaSegura.derecha
+        MouseArea{anchors.fill: parent}
+        Text{
+            id: tituloPanel
+            text: pi.titulo
+            font.pixelSize: app.fs*2
+            font.bold: true
+            color: app.cVerde
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: app.fs
+        }
+        Flickable{
+            id: flPanel
+            anchors.top: tituloPanel.bottom
+            anchors.topMargin: app.fs
+            anchors.bottom: filaBotones.top
+            anchors.bottomMargin: app.fs
+            anchors.left: parent.left
+            anchors.leftMargin: app.fs
+            anchors.right: parent.right
+            anchors.rightMargin: app.fs
+            contentWidth: width
+            contentHeight: txtPanel.contentHeight
+            clip: true
+            Text{
+                id: txtPanel
+                width: flPanel.width
+                text: pi.texto
+                textFormat: Text.RichText
+                wrapMode: Text.WordWrap
+                font.pixelSize: app.fs*1.1
+                color: app.cTexto
+                linkColor: '#ffffff'
+                onLinkActivated: function(link){ Qt.openUrlExternally(link) }
+            }
+        }
+        Row{
+            id: filaBotones
+            spacing: app.fs*0.5
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: app.fs
+            BotonVerde{
+                text: 'Cerrar'
+                onClicked: pi.visible=false
+            }
+        }
+    }
     Settings{
         id: apps
         //fileName: unikObj.getPath(4)+'/runik.cfg'
         // Cada instancia extra (ranuras 2 y 3) guarda su propia configuración
-        category: instancias.numero>1?'instancia'+instancias.numero:''
+        category: app.nInstancia>1?'instancia'+app.nInstancia:''
         property color backgroundColor: 'black'
         property color fontColor: 'white'
         property string uIdApp: ''
         property bool autoUpdateRunikGUI: true
         property bool autoLoad: true
+        // Ajustes: tamaño del texto de la GUI (1.0 = normal)
+        property real escalaTexto: 1.0
+    }
+    // Términos y condiciones: se aceptan una sola vez para todas las
+    // ventanas de Runik (sin category, a diferencia de "apps")
+    Settings{
+        id: legal
+        // false hasta que el usuario los acepta
+        property bool terminosAceptados: false
+        property string fechaTerminos: ''
     }
     Connections{
         target: qmlErrorLogger
@@ -89,43 +295,48 @@ Window {
             spacing: app.fs*0.5
             width: xApp.width*0.5
             anchors.centerIn: parent
-            Image{
-                id: iconApp
-                width: app.fs*6
-                height: width
-                //source: 'assets:/imgs/logo.png'
-                anchors.horizontalCenter: parent.horizontalCenter
-            }
-            Text{
-                id: tit
-                text: app.title+' v'+app.version
-                font.pixelSize: app.fs*3
-                color: apps.fontColor
-                anchors.horizontalCenter: parent.horizontalCenter
-            }
-            Item{width: 1; height: app.fs*3}
             Text{
                 id: labelAppId
                 text: "Ingresar nombre, url o código de la aplicación:"
-                font.pixelSize: app.fs
-                color: apps.fontColor
-                anchors.left: tiAppId.left
+                font.pixelSize: app.fs*0.8
+                color: app.cTexto
+                anchors.left: xMarcoUrl.left
             }
-            TextInput{
-                id: tiAppId
-                text: apps.uIdApp//'https://github.com/nextsigner/semitimes-m1'
-                width: xApp.width-app.fs*4
-                height: app.fs*1.2
-                font.pixelSize: app.fs
-                color: apps.fontColor
+            // Marco del campo de texto: ancho de la ventana menos 2 caracteres
+            Rectangle{
+                id: xMarcoUrl
+                width: app.width-app.fs*2
+                height: tiAppId.height+app.fs*0.8
+                radius: app.fs*0.25
+                color: '#00150a'
+                border.width: Math.max(1, app.fs*0.08)
+                border.color: tiAppId.activeFocus?'#ffffff':app.cVerde
                 anchors.horizontalCenter: parent.horizontalCenter
-                Rectangle{
-                    width: parent.width+app.fs*0.5
-                    height: parent.height+app.fs*0.5
-                    color: 'transparent'
-                    border.width: 1
-                    border.color: apps.fontColor
+                MouseArea{
+                    anchors.fill: parent
+                    onClicked: tiAppId.forceActiveFocus()
+                }
+                TextInput{
+                    id: tiAppId
+                    text: apps.uIdApp//'https://github.com/nextsigner/semitimes-m1'
+                    width: xMarcoUrl.width-app.fs*0.8
+                    // Las url largas pasan a la línea siguiente y el marco crece
+                    wrapMode: TextInput.WrapAnywhere
+                    height: Math.max(app.fs*1.2, contentHeight)
+                    clip: true
+                    font.pixelSize: app.fs
+                    color: app.cTexto
+                    selectionColor: app.cVerde
+                    selectedTextColor: app.cTextoBoton
+                    inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
                     anchors.centerIn: parent
+                    Accessible.name: 'Url o código de la aplicación'
+                    // Enter / Return (o "Listo" del teclado de Android): ¿Cargar o Actualizar?
+                    onAccepted: {
+                        if(tiAppId.text.trim()==='')return
+                        Qt.inputMethod.hide()
+                        xCargarActualizar.abrir()
+                    }
                 }
             }
             Row{
@@ -133,7 +344,7 @@ Window {
                 visible: !app.isRunikStart
                 Text{
                     text: 'Auto actualizar Runik:'
-                    color: apps.fontColor
+                    color: app.cTexto
                     font.pixelSize: app.fs
                     anchors.verticalCenter: parent.verticalCenter
                 }
@@ -144,7 +355,7 @@ Window {
                     Rectangle{
                         color: 'transparent'
                         border.width: 1
-                        border.color: 'white'
+                        border.color: app.cVerde
                         anchors.fill: parent
                     }
                 }
@@ -154,7 +365,7 @@ Window {
                 visible: !app.isRunikStart
                 Text{
                     text: 'Auto cargar ultima app:'
-                    color: apps.fontColor
+                    color: app.cTexto
                     font.pixelSize: app.fs
                     anchors.verticalCenter: parent.verticalCenter
                 }
@@ -165,7 +376,7 @@ Window {
                     Rectangle{
                         color: 'transparent'
                         border.width: 1
-                        border.color: 'white'
+                        border.color: app.cVerde
                         anchors.fill: parent
                     }
                 }
@@ -173,7 +384,7 @@ Window {
             Row{
                 spacing: app.fs*0.5
                 anchors.horizontalCenter: parent.horizontalCenter
-                Button{
+                BotonVerde{
                     id: btnCargar
                     text: 'Cargar'
                     font.pixelSize: app.fs
@@ -212,7 +423,6 @@ Window {
                                 apps.uIdApp=tiAppId.text
                             }
                             app.close()
-                            //app.visible=false
                         }else{
                             msg='No se ha podido descargar '+tiAppId.text+'\n'
                             msg='Hay un error en la url o ha fallado la conexión de internet.\n'
@@ -221,11 +431,11 @@ Window {
                         statusText.text=msg
                     }
                 }
-                Button{
+                BotonVerde{
                     id: btnOtraVentana
                     text: 'Otra ventana'
                     font.pixelSize: app.fs
-                    visible: instancias.disponible
+                    visible: app.hayInstancias && instancias.disponible
                     onClicked: {
                         let param=paramOtraVentana()
                         if(param===''){
@@ -240,7 +450,7 @@ Window {
                         }
                     }
                 }
-                Button{
+                BotonVerde{
                     id: btnActualizar
                     text: "Actualizar"
                     font.pixelSize: app.fs
@@ -259,6 +469,7 @@ Window {
                             unikObj.cProject=pn
                             setHistorial(tiAppId.text)
                             unikObj.uUrl=url
+                            xDescarga.iniciar(unikObj.cProject)
                             let descargado=unikObj.downloadGitHubZip(urlZipFile, pn+"_main.zip");
                             if(descargado){
                                 apps.uIdApp=url
@@ -274,6 +485,7 @@ Window {
                                         statusText.text='Descargando '+urlZipFile
                                         setHistorial(tiAppId.text)
                                         unikObj.uUrl=args[2]
+                                        xDescarga.iniciar(unikObj.cProject)
                                         let descargado = unikObj.downloadGitHubZip(urlZipFile, args[1]+"_main.zip");
                                         if(descargado){
                                             apps.uIdApp=url
@@ -288,15 +500,10 @@ Window {
             Row{
                 spacing: app.fs*0.5
                 anchors.horizontalCenter: parent.horizontalCenter
-                Button{
-                    text: "Historial"
-                    font.pixelSize: app.fs
-                    onClicked: {
-                        getHistorial()
-                    }
-                }
-                Button{
+                BotonVerde{
+                    id: btnEliminarCache
                     text: "Eliminar Cache"
+                    visible: false
                     font.pixelSize: app.fs
                     onClicked: {
                         let folder='???'
@@ -318,8 +525,10 @@ Window {
             Row{
                 spacing: app.fs*0.5
                 anchors.horizontalCenter: parent.horizontalCenter
-                Button{
+                BotonVerde{
+                    id: btnCrearIcono
                     text: "Crear Icono"
+                    visible: false
                     font.pixelSize: app.fs
                     onClicked: {
                         if(tiAppId.text===''){
@@ -404,7 +613,7 @@ Window {
                         tMkIcon.v--
                     }
                 }
-                /*Button{
+                /*BotonVerde{
                     text: "Modo Desarrollador"
                     font.pixelSize: app.fs
                     onClicked: {
@@ -419,7 +628,7 @@ Window {
             Row{
                 spacing: app.fs
                 visible: app.dev
-                Button{
+                BotonVerde{
                     text: 'Ver Parámetros'
                     onClicked: {
                         let s='Lista de parámetros recibidos por Runik:\n'
@@ -432,7 +641,7 @@ Window {
                         l(s)
                     }
                 }
-                Button{
+                BotonVerde{
                     text: '3D!'
                     onClicked: {
                         abrirEscena3D()
@@ -451,17 +660,17 @@ Window {
                 Rectangle{
                     color: 'transparent'
                     border.width: 2
-                    border.color: apps.fontColor
+                    border.color: app.cTexto
                     anchors.fill: parent
                     Text{
                         text:  '%'+progressBar.value
                         font.pixelSize: app.fs*0.5
-                        color: apps.fontColor
+                        color: app.cTexto
                         anchors.centerIn: parent
                         Rectangle{
                             width: parent.contentWidth+4
                             height: parent.contentHeight
-                            color: apps.backgroundColor
+                            color: app.cFondo
                             anchors.centerIn: parent
                             z: parent.z-1
                         }
@@ -474,111 +683,15 @@ Window {
                 width: xApp.width-app.fs
                 wrapMode: Text.WordWrap
                 font.pixelSize: app.fs
-                color: apps.fontColor
+                color: app.cTexto
                 visible: !app.isRunikStart  && Qt.application.arguments.indexOf('-dev')>=0
             }
 
         }
-        Rectangle{
-            id: xHistorial
-            color: apps.backgroundColor
-            border.width: 2
-            border.color: apps.fontColor
-            //anchors.fill: parent
-            width: xApp.width-app.fs
-            height: xApp.height-app.fs*4
-            anchors.centerIn: parent
-            visible: false
-            ListView{
-                id: lv
-                spacing: app.fs
-                width: parent.width
-                height: parent.height//*0.9
-                //anchors.centerIn: parent
-                model: lm
-                delegate: compLv
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.top: parent.top
-                anchors.topMargin: app.fs
-                ListModel{
-                    id: lm
-                    function addItem(d){
-                        return{
-                            dato: d
-                        }
-                    }
-                }
-                Button{
-                    text: 'Cerrar'
-                    anchors.right: parent.right
-                    anchors.rightMargin: app.fs*0.5
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: app.fs
-                    onClicked: xHistorial.visible=false
-                }
-                Component{
-                    id: compLv
-                    Rectangle{
-                        id: xItemLv
-                        width: lv.width-app.fs
-                        height: app.fs*1.5//*0.65
-                        color: 'transparent'
-                        border.width: 1
-                        border.color: apps.fontColor
-                        radius: app.fs*0.25
-                        anchors.horizontalCenter: parent?parent.horizontalCenter:undefined
-                        clip: true
-                        MouseArea{
-                            anchors.fill: parent
-                            onClicked: {
-                                tiAppId.text=dato
-                                xHistorial.visible=false
-
-                            }
-                        }
-                        Rectangle{
-                            width: parent.height-4
-                            height: parent.height-4
-                            color: apps.fontColor
-                            anchors.right: parent.right
-                            anchors.rightMargin: 2
-                            anchors.verticalCenter: parent.verticalCenter
-                            MouseArea{
-                                width: parent.width*1.5
-                                height: parent.height+lv.spacing
-                                anchors.verticalCenter: parent.verticalCenter
-                                onClicked: delHistorial(dato)
-                            }
-                            Text{
-                                text: "X"
-                                font.pixelSize: parent.width
-                                color: apps.backgroundColor
-                                anchors.centerIn: parent
-                            }
-                        }
-                        Text{
-                            id: txtDato
-                            text: dato
-                            font.pixelSize: app.fs
-                            color: apps.fontColor
-                            opacity: !tSetFS.running?1.0:0.0
-                            anchors.centerIn: parent
-                            Timer{
-                                id: tSetFS
-                                running: parent.contentWidth>parent.parent.width-app.fs*4
-                                repeat: true
-                                interval: 100
-                                onTriggered: parent.font.pixelSize-=2
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 
     Rectangle{
-        color: apps.backgroundColor
+        color: app.cFondo
         anchors.fill: xApp
         visible: tMkIcon.running
         Column{
@@ -587,13 +700,13 @@ Window {
             Text{
                 text: 'Creando ícono en'
                 font.pixelSize: app.fs*1.5
-                color: apps.fontColor
+                color: app.cTexto
                 anchors.horizontalCenter: parent.horizontalCenter
             }
             Text{
                 text: ''+tMkIcon.v
                 font.pixelSize: app.fs*4
-                color: apps.fontColor
+                color: app.cTexto
                 anchors.horizontalCenter: parent.horizontalCenter
             }
         }
@@ -601,29 +714,131 @@ Window {
     }
     Rectangle{
         id: xInfoDownload
-        color: apps.backgroundColor
+        color: app.cFondo
         anchors.fill: xApp
-        visible: tMkIcon.running
+        visible: false
         property int p: 0
         property string appId: 'appId?'
         Column{
             spacing: app.fs
             anchors.centerIn: parent
             Text{
-                text: 'Descargando '+xInfoDownload.appId
+                text: 'Descargando '+unikObj.cProject//xInfoDownload.appId
                 font.pixelSize: app.fs*1.5
-                color: apps.fontColor
+                color: app.cTexto
                 anchors.horizontalCenter: parent.horizontalCenter
             }
             Text{
                 id: pd
                 text: '%'+progressBar.value//xInfoDownload.p
                 font.pixelSize: app.fs*4
-                color: apps.fontColor
+                color: app.cTexto
                 anchors.horizontalCenter: parent.horizontalCenter
             }
         }
 
+    }
+
+    // Ventana de progreso al descargar/actualizar una app
+    Rectangle{
+        id: xDescarga
+        property string appId: ''
+        property real recibido: 0
+        property real total: 0
+        property bool descomprimiendo: false
+        visible: false
+        z: 45
+        anchors.fill: parent
+        color: Qt.rgba(0, 0, 0, 0.85)
+        function iniciar(id){
+            appId=id
+            recibido=0
+            total=0
+            descomprimiendo=false
+            visible=true
+        }
+        function progreso(r, t){
+            recibido=r
+            total=t>0?t:0
+            visible=true
+        }
+        function mb(b){
+            return (b/1048576).toFixed(b<10485760?2:1)+' MB'
+        }
+        MouseArea{anchors.fill: parent}
+        Rectangle{
+            width: Math.min(parent.width-app.fs*2, app.fs*24)
+            height: colDescarga.height+app.fs*2
+            radius: app.fs*0.5
+            color: app.cFondo
+            border.width: 2
+            border.color: app.cVerde
+            anchors.centerIn: parent
+            Column{
+                id: colDescarga
+                spacing: app.fs*0.8
+                width: parent.width-app.fs*2
+                anchors.centerIn: parent
+                Text{
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    text: (xDescarga.descomprimiendo?'Descomprimiendo ':'Descargando ')+xDescarga.appId
+                    font.pixelSize: app.fs*1.4
+                    font.bold: true
+                    color: app.cVerde
+                }
+                Text{
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    text: xDescarga.descomprimiendo
+                          ?'Un momento...'
+                          :(xDescarga.total>0
+                            ?Math.floor(xDescarga.recibido*100/xDescarga.total)+'%  ('+xDescarga.mb(xDescarga.recibido)+' de '+xDescarga.mb(xDescarga.total)+')'
+                            :xDescarga.mb(xDescarga.recibido)+' recibidos')
+                    font.pixelSize: app.fs*1.1
+                    color: '#ffffff'
+                }
+                // Barra: con tamaño conocido se llena; si no, un bloque va y viene
+                Rectangle{
+                    id: barraDescarga
+                    width: parent.width
+                    height: app.fs*0.9
+                    radius: height*0.5
+                    color: '#00150a'
+                    border.width: 1
+                    border.color: app.cVerde
+                    clip: true
+                    Rectangle{
+                        visible: xDescarga.total>0 && !xDescarga.descomprimiendo
+                        width: xDescarga.total>0?parent.width*Math.min(1, xDescarga.recibido/xDescarga.total):0
+                        height: parent.height
+                        radius: parent.radius
+                        color: app.cVerde
+                    }
+                    Rectangle{
+                        id: bloqueVaiven
+                        visible: xDescarga.total<=0 || xDescarga.descomprimiendo
+                        width: parent.width*0.3
+                        height: parent.height
+                        radius: parent.radius
+                        color: app.cVerde
+                        SequentialAnimation on x{
+                            running: bloqueVaiven.visible && xDescarga.visible
+                            loops: Animation.Infinite
+                            NumberAnimation{from: 0; to: barraDescarga.width*0.7; duration: 900; easing.type: Easing.InOutQuad}
+                            NumberAnimation{from: barraDescarga.width*0.7; to: 0; duration: 900; easing.type: Easing.InOutQuad}
+                        }
+                    }
+                }
+            }
+        }
+        Timer{
+            id: tProcesarDescarga
+            property string archivo: ''
+            interval: 150
+            onTriggered: unikObj.downloadFinished(true, archivo)
+        }
     }
 
     Item {
@@ -633,6 +848,7 @@ Window {
             property string uUrl: ''
 
             onDownloadProgress: function(bytesReceived, bytesTotal) {
+                xDescarga.progreso(bytesReceived, bytesTotal)
                 let msg=""
                 if (bytesTotal > 0) {
                     let percent = (bytesReceived / bytesTotal) * 100;
@@ -640,7 +856,6 @@ Window {
                     pd.text='% '+percent
                     xInfoDownload.appId=unikObj.cProject
                     xInfoDownload.p=percent
-                    xInfoDownload.visible=true
                     msg="Progreso: " + percent.toFixed(2) + "% (" + bytesReceived + " / " + bytesTotal + " bytes)"
                     console.log(msg);
                     statusText.text=msg
@@ -652,6 +867,15 @@ Window {
                 }
             }
             onDownloadFinished: function(success, filePath) {
+                if(success && !xDescarga.descomprimiendo){
+                    // Mostrar "Descomprimiendo..." antes de que se trabe la pantalla
+                    xDescarga.descomprimiendo=true
+                    tProcesarDescarga.archivo=filePath
+                    tProcesarDescarga.start()
+                    return
+                }
+                xDescarga.visible=false
+                xDescarga.descomprimiendo=false
                 apps.uIdApp=unikObj.uUrl
                 xInfoDownload.appId=''
                 xInfoDownload.p=0
@@ -688,7 +912,6 @@ Window {
                             apps.uIdApp=tiAppId.text
                         }
                         app.close()
-                        //app.visible=false
                         console.log(msg)
                         statusText.text=msg
 
@@ -707,7 +930,6 @@ Window {
                             apps.uIdApp=tiAppId.text
                         }
                         app.close()
-                        //app.visible=false
                     }else{
                         msg='No se ha podido descargar '+tiAppId.text+'\n'
                         msg='Hay un error en la url o ha fallado la conexión de internet.\n'
@@ -722,7 +944,8 @@ Window {
     }
     Rectangle{
         id: xLog
-        color: apps.backgroundColor
+        z: 50
+        color: app.cFondo
         //anchors.fill: parent
         width: parent.width-app.fs*4
         height: parent.height-app.fs*6
@@ -742,7 +965,7 @@ Window {
             Text{
                 id: log
                 width: xLog.width-app.fs
-                color: apps.fontColor
+                color: app.cTexto
                 wrapMode: Text.WordWrap
                 font.pixelSize: app.fs*1.5
                 onTextChanged: {
@@ -755,7 +978,7 @@ Window {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.bottomMargin: app.fs*4
-            Button{
+            BotonVerde{
                 text: 'Cerrar'
                 onClicked: xLog.visible=false
             }
@@ -766,6 +989,7 @@ Window {
         repeat: true
         interval: 1000
         onTriggered: {
+            if(!legal.terminosAceptados)return
             let param = unikObj.getRunikLaunchParameter();
             if (param !== "" && param !== app.uParams) {
                 procParams(param)
@@ -783,6 +1007,21 @@ Window {
         }
     }*/
     Component.onCompleted: {
+        let logoRunikStart=unikObj.getPath(3)+'/runik/runik-start-main/logo.png'
+        if(app.isRunikStart && unikObj.fileExist(logoRunikStart)){
+            iconApp.source='file://'+logoRunikStart
+        }else if(!app.isRunikStart){
+            iconApp.source='qrc:/logo.png'
+        }
+        if(!legal.terminosAceptados){
+            // Primera vez: no se usa Runik hasta aceptar los términos
+            xTerminos.modoAceptar=true
+            xTerminos.visible=true
+            return
+        }
+        iniciar()
+    }
+    function iniciar(){
         //let version=1
         let nVersionRunikStart=app.version
         let versionFp=unikObj.getPath(3)+'/runik/runik-start/version'
@@ -804,10 +1043,6 @@ Window {
         let param = unikObj.getRunikLaunchParameter();
         if (param !== "") {
             app.uParams=param
-            console.log(">>> La app se abrió desde un acceso directo con el parámetro:", param);
-
-            //tit.text='Parámetros:\n'+param
-            //tit.font.pixelSize=app.fs*0.5
             procParams(param)
             return
         } else {
@@ -856,7 +1091,6 @@ Window {
                 unikObj.cd(folder)
                 engine.load(mainPath)
                 app.close()
-                //app.visible=false
                 return
             }else{
                 statusText.text="El archivo "+mainPath+' no existe!'
@@ -889,9 +1123,811 @@ Window {
         onTriggered: getAppsList()
     }*/
 
+    // Zona libre de la pantalla: sin la hora/barra de estado de Android
+    // arriba ni la barra de navegación abajo
+    Item{
+        id: areaSegura
+        anchors.fill: parent
+        property int arriba: SafeArea.margins.top
+        property int abajo: SafeArea.margins.bottom
+        property int izquierda: SafeArea.margins.left
+        property int derecha: SafeArea.margins.right
+    }
+    // Cabecera: menú (3 rayitas), logo y nombre arriba a la izquierda
+    Row{
+        id: xCabecera
+        spacing: app.fs*0.6
+        z: 20
+        anchors.left: parent.left
+        anchors.leftMargin: app.fs+areaSegura.izquierda
+        anchors.top: parent.top
+        anchors.topMargin: app.fs*0.5+areaSegura.arriba
+        Item{
+            id: btnMenu
+            width: app.fs*2.4
+            height: width
+            anchors.verticalCenter: parent.verticalCenter
+            Accessible.role: Accessible.Button
+            Accessible.name: 'Menú'
+            Accessible.onPressAction: xMenu.visible=!xMenu.visible
+            Column{
+                spacing: btnMenu.height*0.16
+                anchors.centerIn: parent
+                Repeater{
+                    model: 3
+                    Rectangle{
+                        width: btnMenu.width*0.8
+                        height: btnMenu.height*0.12
+                        radius: height*0.5
+                        color: app.cVerde
+                    }
+                }
+            }
+            MouseArea{
+                anchors.fill: parent
+                onClicked: xMenu.visible=!xMenu.visible
+            }
+        }
+        Image{
+            id: iconApp
+            width: app.fs*3
+            height: width
+            fillMode: Image.PreserveAspectFit
+            anchors.verticalCenter: parent.verticalCenter
+        }
+        Text{
+            id: tit
+            // "Runik" en el Main.qml de la APK, "Runik!" en runik-start
+            text: app.title
+            font.pixelSize: app.fs*2
+            color: app.cTexto
+            anchors.verticalCenter: parent.verticalCenter
+        }
+    }
+    // Botones del lateral derecho: apagar, historial y crear ícono
+    Column{
+        id: colDerecha
+        spacing: app.fs*0.6
+        z: 20
+        anchors.right: parent.right
+        anchors.rightMargin: app.fs+areaSegura.derecha
+        anchors.top: xCabecera.top
+        anchors.topMargin: Math.max(0, (xCabecera.height-app.fs*2.72)*0.5)
+        BotonRedondo{
+            id: btnApagar
+            tip: 'Cerrar esta ventana de Runik'
+            onPulsado: Qt.quit()
+            dibujar: function(ctx, w, h){
+                let r=Math.min(w, h)*0.42
+                let cx=w*0.5, cy=h*0.55
+                ctx.beginPath()
+                ctx.arc(cx, cy, r, -Math.PI/2+0.6, 3*Math.PI/2-0.6, false)
+                ctx.stroke()
+                ctx.beginPath()
+                ctx.moveTo(cx, cy-r-ctx.lineWidth*0.3)
+                ctx.lineTo(cx, cy-r*0.15)
+                ctx.stroke()
+            }
+        }
+        BotonRedondo{
+            id: btnHistorialLateral
+            tip: 'Ver el historial de apps'
+            onPulsado: getHistorial()
+            dibujar: function(ctx, w, h){
+                // Reloj con flecha que vuelve (historial)
+                let r=Math.min(w, h)*0.42
+                let cx=w*0.5, cy=h*0.5
+                ctx.beginPath()
+                ctx.arc(cx, cy, r, Math.PI*0.95, Math.PI*2.75, false)
+                ctx.stroke()
+                // Punta de la flecha
+                let ax=cx+r*Math.cos(Math.PI*0.95), ay=cy+r*Math.sin(Math.PI*0.95)
+                ctx.beginPath()
+                ctx.moveTo(ax-r*0.35, ay-r*0.05)
+                ctx.lineTo(ax, ay)
+                ctx.lineTo(ax+r*0.12, ay-r*0.38)
+                ctx.stroke()
+                // Agujas
+                ctx.beginPath()
+                ctx.moveTo(cx, cy-r*0.55)
+                ctx.lineTo(cx, cy)
+                ctx.lineTo(cx+r*0.4, cy+r*0.25)
+                ctx.stroke()
+            }
+        }
+        BotonRedondo{
+            id: btnCrearIconoLateral
+            tip: 'Crear un ícono de la app en el escritorio'
+            onPulsado: btnCrearIcono.clicked()
+            dibujar: function(ctx, w, h){
+                // Cuadrado redondeado (ícono) con un "+"
+                let m=ctx.lineWidth*0.6
+                let x=m, y=m, a=w-m*2, b=h-m*2, rr=Math.min(a, b)*0.25
+                ctx.beginPath()
+                ctx.moveTo(x+rr, y)
+                ctx.lineTo(x+a-rr, y)
+                ctx.arcTo(x+a, y, x+a, y+rr, rr)
+                ctx.lineTo(x+a, y+b-rr)
+                ctx.arcTo(x+a, y+b, x+a-rr, y+b, rr)
+                ctx.lineTo(x+rr, y+b)
+                ctx.arcTo(x, y+b, x, y+b-rr, rr)
+                ctx.lineTo(x, y+rr)
+                ctx.arcTo(x, y, x+rr, y, rr)
+                ctx.stroke()
+                ctx.beginPath()
+                ctx.moveTo(w*0.5, h*0.3)
+                ctx.lineTo(w*0.5, h*0.7)
+                ctx.moveTo(w*0.3, h*0.5)
+                ctx.lineTo(w*0.7, h*0.5)
+                ctx.stroke()
+            }
+        }
+    }
+    // Tocar fuera del menú lo cierra
+    MouseArea{
+        anchors.fill: parent
+        z: 19
+        visible: xMenu.visible
+        onClicked: xMenu.visible=false
+    }
+    Rectangle{
+        id: xMenu
+        visible: false
+        z: 21
+        color: app.cFondo
+        border.width: 2
+        border.color: app.cVerde
+        radius: app.fs*0.3
+        width: colMenu.width+app.fs*2
+        height: colMenu.height+app.fs*2
+        anchors.left: xCabecera.left
+        anchors.top: xCabecera.bottom
+        anchors.topMargin: app.fs*0.5
+        Column{
+            id: colMenu
+            spacing: app.fs*0.5
+            anchors.centerIn: parent
+            Repeater{
+                model: ['Historial', 'Ajustes', '¿Cómo se usa?', 'Acerca de', 'Contacto', 'Términos y condiciones']
+                BotonVerde{
+                    text: modelData
+                    width: app.fs*13
+                    onClicked: {
+                        xMenu.visible=false
+                        if(modelData==='Historial')getHistorial()
+                        if(modelData==='Ajustes')xAjustes.visible=true
+                        if(modelData==='¿Cómo se usa?')xComoSeUsa.visible=true
+                        if(modelData==='Acerca de')xAcercaDe.visible=true
+                        if(modelData==='Contacto')xContacto.visible=true
+                        if(modelData==='Términos y condiciones'){
+                            xTerminos.modoAceptar=false
+                            xTerminos.visible=true
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // Pregunta al presionar Enter en el campo de texto: ¿Cargar o Actualizar?
+    // Se elige tocando, con el mouse o con las flechas izquierda/derecha + Enter.
+    Rectangle{
+        id: xCargarActualizar
+        property int opcion: 1   // 0 = Cargar, 1 = Actualizar
+        visible: false
+        z: 44
+        anchors.fill: parent
+        color: Qt.rgba(0, 0, 0, 0.8)
+        focus: visible
+        function abrir(){
+            opcion=1
+            visible=true
+            forceActiveFocus()
+        }
+        function cerrar(){
+            visible=false
+            tiAppId.forceActiveFocus()
+        }
+        function elegir(n){
+            visible=false
+            if(n===0){
+                btnCargar.clicked()
+            }else{
+                btnActualizar.run()
+            }
+        }
+        Keys.onLeftPressed: opcion=0
+        Keys.onRightPressed: opcion=1
+        Keys.onReturnPressed: elegir(opcion)
+        Keys.onEnterPressed: elegir(opcion)
+        MouseArea{
+            anchors.fill: parent
+            onClicked: xCargarActualizar.cerrar()
+        }
+        Rectangle{
+            width: colPregunta.width+app.fs*3
+            height: colPregunta.height+app.fs*2.4
+            radius: app.fs*0.5
+            color: app.cFondo
+            border.width: 2
+            border.color: app.cVerde
+            anchors.centerIn: parent
+            MouseArea{anchors.fill: parent}
+            Column{
+                id: colPregunta
+                spacing: app.fs
+                anchors.centerIn: parent
+                Text{
+                    text: '¿Cargar o Actualizar?'
+                    font.pixelSize: app.fs*1.5
+                    font.bold: true
+                    color: app.cVerde
+                    anchors.horizontalCenter: parent.horizontalCenter
+                }
+                Text{
+                    width: Math.min(implicitWidth, app.width-app.fs*6)
+                    text: tiAppId.text
+                    elide: Text.ElideMiddle
+                    font.pixelSize: app.fs*0.9
+                    color: '#ffffff'
+                    anchors.horizontalCenter: parent.horizontalCenter
+                }
+                Row{
+                    spacing: app.fs
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    Repeater{
+                        model: ['Cargar', 'Actualizar']
+                        // Marco blanco alrededor de la opción elegida
+                        Rectangle{
+                            width: bOpcion.width+app.fs*0.5
+                            height: bOpcion.height+app.fs*0.5
+                            radius: app.fs*0.45
+                            color: 'transparent'
+                            border.width: xCargarActualizar.opcion===index?Math.max(2, app.fs*0.15):0
+                            border.color: '#ffffff'
+                            BotonVerde{
+                                id: bOpcion
+                                text: modelData
+                                width: app.fs*7
+                                anchors.centerIn: parent
+                                onHoveredChanged: if(hovered)xCargarActualizar.opcion=index
+                                onClicked: xCargarActualizar.elegir(index)
+                            }
+                        }
+                    }
+                }
+                Text{
+                    text: 'Cargar: abre la copia descargada.  Actualizar: la baja de nuevo de GitHub.'
+                    width: Math.min(implicitWidth, app.width-app.fs*6)
+                    wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignHCenter
+                    font.pixelSize: app.fs*0.75
+                    color: app.cVerde
+                    opacity: 0.7
+                    anchors.horizontalCenter: parent.horizontalCenter
+                }
+            }
+        }
+    }
+    // Ajustes
+    Rectangle{
+        id: xAjustes
+        visible: false
+        z: 30
+        color: app.cFondo
+        border.width: 2
+        border.color: app.cVerde
+        radius: app.fs*0.5
+        anchors.fill: parent
+        anchors.topMargin: app.fs+areaSegura.arriba
+        anchors.bottomMargin: app.fs+areaSegura.abajo
+        anchors.leftMargin: app.fs+areaSegura.izquierda
+        anchors.rightMargin: app.fs+areaSegura.derecha
+        MouseArea{anchors.fill: parent}
+        Text{
+            id: tituloAjustes
+            text: 'Ajustes'
+            font.pixelSize: app.fs*2
+            font.bold: true
+            color: app.cVerde
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: app.fs
+        }
+        Flickable{
+            id: flAjustes
+            anchors.top: tituloAjustes.bottom
+            anchors.topMargin: app.fs
+            anchors.bottom: btnCerrarAjustes.top
+            anchors.bottomMargin: app.fs
+            anchors.left: parent.left
+            anchors.leftMargin: app.fs
+            anchors.right: parent.right
+            anchors.rightMargin: app.fs
+            contentWidth: width
+            contentHeight: colAjustes.height
+            clip: true
+            Column{
+                id: colAjustes
+                width: flAjustes.width
+                spacing: app.fs*1.2
+                // --- Tamaño de texto
+                Rectangle{
+                    width: parent.width
+                    height: colTexto.height+app.fs*1.6
+                    radius: app.fs*0.4
+                    color: '#00150a'
+                    border.width: 1
+                    border.color: Qt.rgba(0, 1, 0.25, 0.45)
+                    Column{
+                        id: colTexto
+                        width: parent.width-app.fs*1.6
+                        spacing: app.fs*0.6
+                        anchors.centerIn: parent
+                        Text{
+                            text: 'Tamaño de texto de la GUI'
+                            font.pixelSize: app.fs*1.2
+                            font.bold: true
+                            color: app.cVerde
+                        }
+                        Text{
+                            text: Math.round(apps.escalaTexto*100)+'%'
+                            font.pixelSize: app.fs
+                            color: '#ffffff'
+                        }
+                        Slider{
+                            id: sliderTexto
+                            width: parent.width
+                            from: 0.6
+                            to: 1.6
+                            stepSize: 0.05
+                            snapMode: Slider.SnapAlways
+                            value: apps.escalaTexto
+                            // Se aplica al soltar, para que la pantalla no salte mientras se arrastra
+                            onPressedChanged: if(!pressed)apps.escalaTexto=value
+                            // Teclado o TalkBack: se aplica enseguida
+                            onMoved: if(!pressed)apps.escalaTexto=value
+                            Accessible.name: 'Tamaño de texto'
+                            background: Rectangle{
+                                x: sliderTexto.leftPadding
+                                y: sliderTexto.topPadding+sliderTexto.availableHeight*0.5-height*0.5
+                                width: sliderTexto.availableWidth
+                                height: app.fs*0.35
+                                radius: height*0.5
+                                color: '#003d12'
+                                Rectangle{
+                                    width: sliderTexto.visualPosition*parent.width
+                                    height: parent.height
+                                    radius: parent.radius
+                                    color: app.cVerde
+                                }
+                            }
+                            handle: Rectangle{
+                                x: sliderTexto.leftPadding+sliderTexto.visualPosition*(sliderTexto.availableWidth-width)
+                                y: sliderTexto.topPadding+sliderTexto.availableHeight*0.5-height*0.5
+                                width: app.fs*1.4
+                                height: width
+                                radius: width*0.5
+                                color: sliderTexto.pressed?Qt.darker(app.cVerde, 1.3):app.cVerde
+                            }
+                        }
+                        Text{
+                            width: parent.width
+                            text: 'Vista previa: '+Math.round(sliderTexto.value*100)+'%'
+                            font.pixelSize: (app.fs/apps.escalaTexto)*sliderTexto.value
+                            color: app.cTexto
+                            elide: Text.ElideRight
+                        }
+                        BotonVerde{
+                            text: 'Restablecer (100%)'
+                            onClicked: {
+                                apps.escalaTexto=1.0
+                                sliderTexto.value=1.0
+                            }
+                        }
+                    }
+                }
+                // --- Caché de apps
+                Rectangle{
+                    width: parent.width
+                    height: colCache.height+app.fs*1.6
+                    radius: app.fs*0.4
+                    color: '#00150a'
+                    border.width: 1
+                    border.color: Qt.rgba(0, 1, 0.25, 0.45)
+                    Column{
+                        id: colCache
+                        width: parent.width-app.fs*1.6
+                        spacing: app.fs*0.6
+                        anchors.centerIn: parent
+                        Text{
+                            text: 'Caché de la app'
+                            font.pixelSize: app.fs*1.2
+                            font.bold: true
+                            color: app.cVerde
+                        }
+                        Text{
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            text: tiAppId.text.indexOf('https')===0
+                                  ?'Borra la carpeta descargada de '+tiAppId.text+'. La próxima vez se descarga de nuevo.'
+                                  :'Escribí la url de GitHub de una app en la pantalla principal para poder borrar su caché.'
+                            font.pixelSize: app.fs
+                            color: '#ffffff'
+                        }
+                        BotonVerde{
+                            text: 'Eliminar caché'
+                            enabled: tiAppId.text.indexOf('https')===0
+                            onClicked: btnEliminarCache.clicked()
+                        }
+                    }
+                }
+            }
+        }
+        BotonVerde{
+            id: btnCerrarAjustes
+            text: 'Cerrar'
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: app.fs
+            onClicked: xAjustes.visible=false
+        }
+    }
+    // Historial: tarjetas con el nombre de la app y su dirección
+    Rectangle{
+        id: xHistorial
+        visible: false
+        z: 30
+        color: app.cFondo
+        border.width: 2
+        border.color: app.cVerde
+        radius: app.fs*0.5
+        anchors.fill: parent
+        anchors.topMargin: app.fs+areaSegura.arriba
+        anchors.bottomMargin: app.fs+areaSegura.abajo
+        anchors.leftMargin: app.fs+areaSegura.izquierda
+        anchors.rightMargin: app.fs+areaSegura.derecha
+        MouseArea{anchors.fill: parent}
+        Text{
+            id: tituloHistorial
+            text: 'Historial'
+            font.pixelSize: app.fs*2
+            font.bold: true
+            color: app.cVerde
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: app.fs
+        }
+        Text{
+            text: lm.count===1?'1 app':lm.count+' apps'
+            font.pixelSize: app.fs*0.9
+            color: app.cVerde
+            opacity: 0.6
+            anchors.verticalCenter: tituloHistorial.verticalCenter
+            anchors.right: parent.right
+            anchors.rightMargin: app.fs
+        }
+        ListView{
+            id: lv
+            spacing: app.fs*0.5
+            clip: true
+            model: lm
+            delegate: compLv
+            anchors.top: tituloHistorial.bottom
+            anchors.topMargin: app.fs
+            anchors.bottom: btnCerrarHistorial.top
+            anchors.bottomMargin: app.fs
+            anchors.left: parent.left
+            anchors.leftMargin: app.fs
+            anchors.right: parent.right
+            anchors.rightMargin: app.fs
+            ListModel{
+                id: lm
+                function addItem(d){
+                    return{
+                        dato: d
+                    }
+                }
+            }
+        }
+        BotonVerde{
+            id: btnCerrarHistorial
+            text: 'Cerrar'
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: app.fs
+            onClicked: xHistorial.visible=false
+        }
+        Component{
+            id: compLv
+            Rectangle{
+                id: xItemLv
+                // Nombre corto: lo último de la url (o el código de la app)
+                property string nombre: {
+                    let d=(''+dato).trim()
+                    if(d.endsWith('/'))d=d.slice(0, -1)
+                    if(d.indexOf('/')<0)return 'App '+d
+                    return d.substring(d.lastIndexOf('/')+1)
+                }
+                width: lv.width
+                height: app.fs*3.4
+                radius: app.fs*0.4
+                color: maItem.pressed?'#003d12':'#00150a'
+                border.width: 1
+                border.color: Qt.rgba(0, 1, 0.25, 0.45)
+                Accessible.role: Accessible.Button
+                Accessible.name: 'Abrir '+nombre
+                Accessible.onPressAction: elegir()
+                function elegir(){
+                    tiAppId.text=dato
+                    xHistorial.visible=false
+                }
+                MouseArea{
+                    id: maItem
+                    anchors.fill: parent
+                    onClicked: xItemLv.elegir()
+                }
+                // Barrita verde a la izquierda
+                Rectangle{
+                    width: app.fs*0.3
+                    height: parent.height-app.fs*1.2
+                    radius: width*0.5
+                    color: app.cVerde
+                    anchors.left: parent.left
+                    anchors.leftMargin: app.fs*0.5
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                Column{
+                    spacing: app.fs*0.15
+                    anchors.left: parent.left
+                    anchors.leftMargin: app.fs*1.4
+                    anchors.right: btnBorrar.left
+                    anchors.rightMargin: app.fs*0.5
+                    anchors.verticalCenter: parent.verticalCenter
+                    Text{
+                        width: parent.width
+                        text: xItemLv.nombre
+                        font.pixelSize: app.fs*1.25
+                        font.bold: true
+                        color: app.cVerde
+                        elide: Text.ElideRight
+                    }
+                    Text{
+                        width: parent.width
+                        text: dato
+                        font.pixelSize: app.fs*0.8
+                        color: '#9dffb8'
+                        opacity: 0.75
+                        elide: Text.ElideMiddle
+                    }
+                }
+                // Botón para borrar del historial
+                Rectangle{
+                    id: btnBorrar
+                    width: app.fs*2
+                    height: width
+                    radius: width*0.5
+                    color: maBorrar.pressed?Qt.darker(app.cVerde, 1.5):app.cVerde
+                    anchors.right: parent.right
+                    anchors.rightMargin: app.fs*0.6
+                    anchors.verticalCenter: parent.verticalCenter
+                    Accessible.role: Accessible.Button
+                    Accessible.name: 'Borrar '+xItemLv.nombre+' del historial'
+                    Accessible.onPressAction: delHistorial(dato)
+                    Text{
+                        text: '✕'
+                        font.pixelSize: parent.width*0.55
+                        font.bold: true
+                        color: app.cTextoBoton
+                        anchors.centerIn: parent
+                    }
+                    MouseArea{
+                        id: maBorrar
+                        anchors.fill: parent
+                        anchors.margins: -app.fs*0.4
+                        onClicked: delHistorial(dato)
+                    }
+                }
+            }
+        }
+    }
+    PanelInfo{
+        id: xAcercaDe
+        titulo: 'Acerca de Runik'
+        texto: '<b>Runik</b> v'+app.version+'<br><br>'
+               +'Desarrollador: <b>Ricardo Martín Pizarro</b><br><br>'
+               +'Runik fue creado con <b>Qt 6.11.0 Open Source</b> del Qt Project.<br><br>'
+               +'<b>Licencias</b><br>'
+               +'Qt es Copyright (C) The Qt Company Ltd. y otros colaboradores. '
+               +'Runik usa Qt bajo la licencia GNU LGPL versión 3: '
+               +'<a href="https://www.gnu.org/licenses/lgpl-3.0.html">gnu.org/licenses/lgpl-3.0.html</a>. '
+               +'Las bibliotecas de Qt se pueden reemplazar por otras versiones compatibles. '
+               +'El código fuente de Qt está disponible en '
+               +'<a href="https://download.qt.io">download.qt.io</a> y '
+               +'<a href="https://code.qt.io">code.qt.io</a>, y el de Runik en su repositorio.<br><br>'
+               +'Qt Quick 3D se usa bajo la licencia GNU GPL versión 3. '
+               +'QuaZip se usa bajo la licencia GNU LGPL versión 2.1. '
+               +'Swiss Ephemeris es Copyright (C) Astrodienst AG y se usa bajo la licencia GNU AGPL '
+               +'(o la Swiss Ephemeris Professional License).<br><br>'
+               +'Runik no está afiliado a The Qt Company ni al Qt Project. '
+               +'Qt es una marca registrada de The Qt Company Ltd.<br><br>'
+               +'<b>Repositorio</b><br>'
+               +'<a href="https://github.com/nextsigner/runik">github.com/nextsigner/runik</a><br><br>'
+               +'<b>Donaciones</b><br>'
+               +'PayPal: <a href="https://www.paypal.me/lucentrica">PayPal.me/lucentrica</a><br>'
+               +'MercadoPago (alias): Astrologo.mp'
+    }
+    PanelInfo{
+        id: xComoSeUsa
+        titulo: '¿Cómo se usa?'
+        texto: 'Runik descarga y abre aplicaciones hechas en QML que están publicadas en GitHub.<br><br>'
+               +'<b>1. Elegir una app</b><br>'
+               +'En el campo de texto de la pantalla principal escribí la dirección de un repositorio de GitHub, '
+               +'por ejemplo <i>https://github.com/nextsigner/zoolar</i>, o el código de una app de la lista de Runik.<br><br>'
+               +'<b>2. Abrirla</b><br>'
+               +'• <b>Actualizar</b>: descarga la última versión desde GitHub y la abre. Mientras descarga se ve una ventana con el progreso.<br>'
+               +'• <b>Cargar</b>: abre la copia que ya está descargada en el teléfono, sin usar internet.<br>'
+               +'• <b>Otra ventana</b>: abre la app en otra ventana de Runik, para tener hasta 3 apps a la vez. '
+               +'Si el teléfono no las pone una al lado de la otra, usá el botón de apps recientes de Android para dividir la pantalla.<br><br>'
+               +'<b>3. Botones de la derecha</b><br>'
+               +'• <b>Apagar</b>: cierra esta ventana de Runik. Las otras ventanas siguen abiertas.<br>'
+               +'• <b>Historial</b> (el reloj): muestra las apps que usaste. Tocá una para elegirla, o la ✕ para borrarla de la lista.<br>'
+               +'• <b>Crear ícono</b> (el cuadrado con +): pone un ícono de la app elegida en la pantalla de inicio, para abrirla directo.<br><br>'
+               +'<b>4. Menú</b> (las 3 rayitas)<br>'
+               +'• <b>Ajustes</b>: cambiar el tamaño del texto y borrar la copia descargada (caché) de una app.<br>'
+               +'• <b>Acerca de</b>, <b>Contacto</b> y <b>Términos y condiciones</b>.<br><br>'
+               +'<b>5. En la TV</b><br>'
+               +'Con el celular espejado en la TV (por ejemplo con Roku y Smart Connect), acostá el teléfono: '
+               +'Runik achica los componentes para que entren bien en la pantalla grande.<br><br>'
+               +'<b>6. Para programadores</b><br>'
+               +'La app tiene que tener un archivo <i>main.qml</i> en la raíz de la rama <i>main</i> del repositorio. '
+               +'Si usa módulos propios, van en una carpeta <i>modules</i>. '
+               +'Desde el QML están disponibles los objetos <i>unik</i>, <i>instancias</i>, <i>ventana</i>, <i>accesibilidad</i> y el tipo <i>Swe</i> (Swiss Ephemeris). '
+               +'Más información en <a href="https://github.com/nextsigner/runik">github.com/nextsigner/runik</a>.'
+    }
+    PanelInfo{
+        id: xContacto
+        titulo: 'Contacto'
+        texto: 'WhatsApp: <a href="https://wa.me/5491138024370">+54 9 11 3802-4370</a><br><br>'
+               +'Email: <a href="mailto:nextsigner@gmail.com">nextsigner@gmail.com</a>'
+        BotonVerde{
+            text: 'WhatsApp'
+            onClicked: Qt.openUrlExternally('https://wa.me/5491138024370')
+        }
+        BotonVerde{
+            text: 'Email'
+            onClicked: Qt.openUrlExternally('mailto:nextsigner@gmail.com')
+        }
+    }
+
+    // Términos y condiciones: al primer inicio (aceptar o salir) y desde el menú
+    Rectangle{
+        id: xTerminos
+        property bool modoAceptar: false
+        visible: false
+        z: 40
+        color: app.cFondo
+        border.width: 2
+        border.color: app.cVerde
+        radius: app.fs*0.5
+        anchors.fill: parent
+        anchors.topMargin: app.fs+areaSegura.arriba
+        anchors.bottomMargin: app.fs+areaSegura.abajo
+        anchors.leftMargin: app.fs+areaSegura.izquierda
+        anchors.rightMargin: app.fs+areaSegura.derecha
+        MouseArea{anchors.fill: parent}
+        Text{
+            id: tituloTerminos
+            text: 'Términos y condiciones'
+            font.pixelSize: app.fs*1.8
+            font.bold: true
+            color: app.cVerde
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: app.fs
+        }
+        Flickable{
+            id: flTerminos
+            anchors.top: tituloTerminos.bottom
+            anchors.topMargin: app.fs
+            anchors.bottom: xPieTerminos.top
+            anchors.bottomMargin: app.fs
+            anchors.left: parent.left
+            anchors.leftMargin: app.fs
+            anchors.right: parent.right
+            anchors.rightMargin: app.fs
+            contentWidth: width
+            contentHeight: txtTerminos.contentHeight
+            clip: true
+            Text{
+                id: txtTerminos
+                width: flTerminos.width
+                text: app.textoTerminos
+                textFormat: Text.RichText
+                wrapMode: Text.WordWrap
+                font.pixelSize: app.fs*1.05
+                color: app.cTexto
+                linkColor: '#ffffff'
+                onLinkActivated: function(link){ Qt.openUrlExternally(link) }
+            }
+        }
+        Column{
+            id: xPieTerminos
+            spacing: app.fs*0.6
+            width: parent.width-app.fs*2
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: app.fs
+            Text{
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                font.pixelSize: app.fs
+                color: '#ffffff'
+                text: xTerminos.modoAceptar
+                      ?'Para usar Runik tenés que leer y aceptar estos términos.'
+                      :'✓ Ya aceptaste estos términos y condiciones'+(legal.fechaTerminos!==''?' el '+legal.fechaTerminos:'')+'.'
+            }
+            Row{
+                spacing: app.fs
+                anchors.horizontalCenter: parent.horizontalCenter
+                BotonVerde{
+                    text: 'No acepto'
+                    visible: xTerminos.modoAceptar
+                    onClicked: Qt.quit()
+                }
+                BotonVerde{
+                    text: 'Acepto'
+                    visible: xTerminos.modoAceptar
+                    onClicked: {
+                        legal.terminosAceptados=true
+                        legal.fechaTerminos=Qt.formatDateTime(new Date(), 'dd/MM/yyyy hh:mm')
+                        xTerminos.modoAceptar=false
+                        xTerminos.visible=false
+                        iniciar()
+                    }
+                }
+                BotonVerde{
+                    text: 'Cerrar'
+                    visible: !xTerminos.modoAceptar
+                    onClicked: xTerminos.visible=false
+                }
+            }
+        }
+    }
+
     Shortcut{
         sequence: 'Esc'
         onActivated: {
+            if(xCargarActualizar.visible){
+                xCargarActualizar.cerrar()
+                return
+            }
+            if(xTerminos.visible){
+                // Sin aceptar los términos, atrás cierra Runik
+                if(xTerminos.modoAceptar)Qt.quit()
+                xTerminos.visible=false
+                return
+            }
+            if(xMenu.visible){
+                xMenu.visible=false
+                return
+            }
+            if(xAjustes.visible){
+                xAjustes.visible=false
+                return
+            }
+            if(xComoSeUsa.visible){
+                xComoSeUsa.visible=false
+                return
+            }
+            if(xAcercaDe.visible){
+                xAcercaDe.visible=false
+                return
+            }
+            if(xContacto.visible){
+                xContacto.visible=false
+                return
+            }
             if(xLog.visible){
                 xLog.visible=false
                 return
@@ -906,6 +1942,7 @@ Window {
 
 
     function procParams(param){
+        if(app.isRunikStart && param.indexOf('runik-start')>=0)return
         let m00=param.split('|')
         for(var i0=0; i0 < m00.length; i0++){
             let arg=m00[i0]
@@ -916,8 +1953,8 @@ Window {
                 unikObj.cd(folder)
                 unik.addImportPath(folder+'/modules')
                 engine.load(mainPath)
-                app.close()
-                //app.visible=false
+                if(!app.isRunikStart)app.close()
+                return
             }
             if(arg.indexOf('git=')>=0){
                 let mArg=arg.split('git=')
@@ -926,6 +1963,15 @@ Window {
                 return
             }
         }
+    }
+    // true si este QML no es el Main.qml interno de la APK (qrc:/Main.qml)
+    function esRunikStart(){
+        let carpeta=Qt.resolvedUrl('.').toString()
+        let url=Qt.resolvedUrl('').toString()
+        let archivo=url.substring(url.lastIndexOf('/')+1)
+        let r=carpeta.indexOf('qrc:')!==0 && archivo!=='Main.qml'
+        console.log('isRunikStart: '+r+' ('+url+')')
+        return r
     }
     // Arma el pedido para abrir la app del campo de texto en otra instancia
     // de Runik: "folder=..." si ya está descargada, si no "git=url".
@@ -1076,6 +2122,7 @@ Window {
         let fp=unikObj.getPath(4)+'/historial.txt'
         let fd=unikObj.getFile(fp)
         if(fd==='error'){
+            l('El historial está vacío.')
             return
         }
         lm.clear()
@@ -1088,6 +2135,9 @@ Window {
         }
         if(cant>0){
             xHistorial.visible=true
+        }else{
+            xHistorial.visible=false
+            l('El historial está vacío.')
         }
 
     }
