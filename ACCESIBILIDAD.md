@@ -102,7 +102,7 @@ transparente (`android/src/org/unikode/runik/CapaExploracion.java`):
 |---|---|
 | Apoyar / arrastrar un dedo | `onExplorado(x, y, fase)`: posición global de Qt (usar `mapFromGlobal`). `fase`: 0 apoyó, 1 movió, 2 levantó |
 | Doble toque | `onDobleToque()` (ya no suena el rebote de "nada para activar") |
-| Deslizar arriba / abajo | `onAjustado(+1 / -1)` (la capa se presenta como control deslizante) |
+| Deslizar arriba / abajo | Nada (la capa no se presenta como control deslizante, así TalkBack no sugiere "deslizar para ajustar" en todos lados). `onAjustado` queda reservada. Para cambiar valores, gestos propios con dos dedos |
 | Dos dedos | Llegan a la app como siempre (la capa no toma los toques) |
 
 Para hablar, la app sigue usando `accesibilidad.anunciar()` (con TalkBack) o `decir()`.

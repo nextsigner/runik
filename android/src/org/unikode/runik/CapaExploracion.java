@@ -21,7 +21,10 @@ import android.view.accessibility.AccessibilityNodeInfo;
 //     (accesibilidad.explorado(x, y, fase)): la app dice qué hay debajo.
 //   - Es un único elemento enfocable para TalkBack, así que el doble toque ya
 //     no rebota: llega como accesibilidad.dobleToque().
-//   - Deslizar arriba / abajo con un dedo (si TalkBack lo permite): accesibilidad.ajustado(+1 / -1).
+//   - NO se presenta como control deslizante: si lo hiciera, TalkBack diría en
+//     todos lados "deslizá hacia arriba o hacia abajo para realizar ajustes",
+//     aunque bajo el dedo no haya nada para ajustar. Para cambiar valores la
+//     app usa sus propios gestos con dos dedos.
 //   - Los toques reales (por ejemplo, arrastrar con dos dedos) NO los toma:
 //     siguen llegando a la app como siempre.
 //
@@ -98,11 +101,10 @@ public class CapaExploracion extends View
     public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info)
     {
         super.onInitializeAccessibilityNodeInfo(info);
-        // Como control deslizante, para que TalkBack mande "subir" y "bajar"
-        info.setClassName("android.widget.SeekBar");
+        // Vista común que solo se activa (doble toque). Sin SeekBar ni acciones de
+        // desplazamiento, para que TalkBack no sugiera "deslizar para ajustar".
+        info.setClassName("android.view.View");
         info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK);
-        info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
-        info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
     }
 
     @Override
@@ -110,14 +112,6 @@ public class CapaExploracion extends View
     {
         if (accion == AccessibilityNodeInfo.ACTION_CLICK) {
             dobleToque();
-            return true;
-        }
-        if (accion == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) {
-            ajustado(1);
-            return true;
-        }
-        if (accion == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) {
-            ajustado(-1);
             return true;
         }
         return super.performAccessibilityAction(accion, argumentos);
