@@ -74,6 +74,40 @@ hable sola, por ejemplo al pasar el dedo o el mouse por encima de un elemento
 Con `hayTalkback` la app puede cambiar su interfaz: por ejemplo, mostrar botones
 grandes en lugar de gestos de deslizar, que TalkBack no deja pasar.
 
+## Modo exploración propio con TalkBack (`accesibilidad.exploracionPropia`)
+Con TalkBack prendido, Android no le pasa el dedo a la app: lo convierte en eventos que
+Qt usa solo para su árbol de accesibilidad, y QML no se entera de dónde está el dedo. Si
+una app tiene su propio modo exploración (dice qué hay bajo el dedo y activa con doble
+toque, como [hegel](https://github.com/nextsigner/hegel)), puede pedirle a Runik que le
+pase el dedo de TalkBack:
+
+```qml
+Component.onCompleted: if (typeof accesibilidad !== "undefined" && typeof accesibilidad.exploracionPropia !== "undefined")
+                           accesibilidad.exploracionPropia = true
+Component.onDestruction: if (typeof accesibilidad !== "undefined" && typeof accesibilidad.exploracionPropia !== "undefined")
+                             accesibilidad.exploracionPropia = false
+Connections {
+    target: typeof accesibilidad !== "undefined" ? accesibilidad : null
+    ignoreUnknownSignals: true
+    function onExplorado(x, y, fase) { let p = miItem.mapFromGlobal(x, y); /* decir qué hay en p */ }
+    function onDobleToque() { /* activar lo último que se dijo */ }
+    function onAjustado(direccion) { /* +1 subir, -1 bajar */ }
+}
+```
+
+Con `exploracionPropia = true` **y** TalkBack prendido, Runik pone encima de la app una capa
+transparente (`android/src/org/unikode/runik/CapaExploracion.java`):
+
+| Gesto con TalkBack | Lo que recibe la app |
+|---|---|
+| Apoyar / arrastrar un dedo | `onExplorado(x, y, fase)`: posición global de Qt (usar `mapFromGlobal`). `fase`: 0 apoyó, 1 movió, 2 levantó |
+| Doble toque | `onDobleToque()` (ya no suena el rebote de "nada para activar") |
+| Deslizar arriba / abajo | `onAjustado(+1 / -1)` (la capa se presenta como control deslizante) |
+| Dos dedos | Llegan a la app como siempre (la capa no toma los toques) |
+
+Para hablar, la app sigue usando `accesibilidad.anunciar()` (con TalkBack) o `decir()`.
+Sin TalkBack la capa no existe y nada cambia.
+
 ## Ventanita flotante sobre otras apps (objeto global `ventana`)
 Runik soporta el modo **Imagen en imagen** de Android (el manifiesto tiene
 `android:supportsPictureInPicture="true"`). Android dibuja la ventanita y deja moverla,

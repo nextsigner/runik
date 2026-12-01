@@ -3,6 +3,7 @@
 #include <QAccessible>
 #include <QGuiApplication>
 #include <QWindow>
+#include <QScreen>
 #include <QDebug>
 
 #ifdef Q_OS_ANDROID
@@ -48,11 +49,66 @@ static bool hablarVoz(const QString &texto)
         return false;
     return r == 0; // TextToSpeech.SUCCESS
 }
+
+// ---------- Capa de exploración (CapaExploracion.java) ----------
+// Java llama a estas funciones desde el hilo de Android; las señales se emiten
+// en el hilo de Qt.
+static Accesibilidad *s_accesibilidad = nullptr;
+
+static qreal escalaPantalla()
+{
+    QScreen *pantalla = QGuiApplication::primaryScreen();
+    return (pantalla && pantalla->devicePixelRatio() > 0) ? pantalla->devicePixelRatio() : 1.0;
+}
+
+static void JNICALL jniExplorado(JNIEnv *, jclass, jfloat x, jfloat y, jint fase)
+{
+    Accesibilidad *a = s_accesibilidad;
+    if (!a)
+        return;
+    QMetaObject::invokeMethod(a, [a, x, y, fase]() {
+        // píxeles de pantalla -> coordenadas globales de Qt
+        const qreal e = escalaPantalla();
+        emit a->explorado(x / e, y / e, int(fase));
+    }, Qt::QueuedConnection);
+}
+
+static void JNICALL jniDobleToque(JNIEnv *, jclass)
+{
+    Accesibilidad *a = s_accesibilidad;
+    if (a)
+        QMetaObject::invokeMethod(a, [a]() { emit a->dobleToque(); }, Qt::QueuedConnection);
+}
+
+static void JNICALL jniAjustado(JNIEnv *, jclass, jint direccion)
+{
+    Accesibilidad *a = s_accesibilidad;
+    if (a)
+        QMetaObject::invokeMethod(a, [a, direccion]() { emit a->ajustado(int(direccion)); }, Qt::QueuedConnection);
+}
+
+static void registrarCapa()
+{
+    static bool hecho = false;
+    if (hecho)
+        return;
+    static const JNINativeMethod metodos[] = {
+        { "explorado", "(FFI)V", reinterpret_cast<void *>(jniExplorado) },
+        { "dobleToque", "()V", reinterpret_cast<void *>(jniDobleToque) },
+        { "ajustado", "(I)V", reinterpret_cast<void *>(jniAjustado) },
+    };
+    QJniEnvironment env;
+    hecho = env.registerNativeMethods("org/unikode/runik/CapaExploracion", metodos, 3);
+    if (!hecho)
+        qWarning() << "[Accesibilidad] No se pudo registrar CapaExploracion";
+}
 #endif
 
 Accesibilidad::Accesibilidad(QObject *parent) : QObject(parent)
 {
 #ifdef Q_OS_ANDROID
+    s_accesibilidad = this;
+    registrarCapa();
     // La voz tarda un momento en iniciar: se crea desde ya.
     QNativeInterface::QAndroidApplication::runOnAndroidMainThread([]() { crearVoz(); });
 #endif
@@ -63,6 +119,42 @@ Accesibilidad::Accesibilidad(QObject *parent) : QObject(parent)
     actualizar();
 }
 
+Accesibilidad::~Accesibilidad()
+{
+#ifdef Q_OS_ANDROID
+    if (s_accesibilidad == this)
+        s_accesibilidad = nullptr;
+#endif
+}
+
+void Accesibilidad::setExploracionPropia(bool v)
+{
+    if (v == m_exploracionPropia)
+        return;
+    m_exploracionPropia = v;
+    emit exploracionPropiaChanged();
+    aplicarCapa();
+}
+
+// La capa se muestra solo si la app la pidió Y TalkBack está prendido.
+void Accesibilidad::aplicarCapa()
+{
+    const bool poner = m_exploracionPropia && m_talkback;
+    if (poner == m_capaPuesta)
+        return;
+    m_capaPuesta = poner;
+#ifdef Q_OS_ANDROID
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    if (!ctx.isValid())
+        return;
+    QJniObject::callStaticMethod<void>("org/unikode/runik/CapaExploracion", "poner",
+                                       "(Landroid/content/Context;Z)V",
+                                       ctx.object(), jboolean(poner));
+    QJniEnvironment env;
+    env.checkAndClearExceptions();
+#endif
+}
+
 void Accesibilidad::actualizar()
 {
     bool tb = leerTalkback();
@@ -70,6 +162,7 @@ void Accesibilidad::actualizar()
         m_talkback = tb;
         qDebug() << "[Accesibilidad] TalkBack:" << tb;
         emit talkbackChanged();
+        aplicarCapa();
     }
     bool ac = QAccessible::isActive();
     if (ac != m_activo) {
