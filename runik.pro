@@ -4,6 +4,7 @@ DESTDIR = $$PWD/bin
 QT += quick sql core gui
 QT += network multimedia
 QT += websockets
+QT += texttospeech
 
 QT += quick3d shadertools
 

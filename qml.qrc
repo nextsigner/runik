@@ -4,5 +4,6 @@
         <file>logo.png</file>
         <file>Escena3D.qml</file>
         <file>ModulosWebSockets.qml</file>
+        <file>ModulosTTS.qml</file>
     </qresource>
 </RCC>
