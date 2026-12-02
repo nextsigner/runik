@@ -3,5 +3,6 @@
         <file>Main.qml</file>
         <file>logo.png</file>
         <file>Escena3D.qml</file>
+        <file>ModulosWebSockets.qml</file>
     </qresource>
 </RCC>

@@ -632,6 +632,7 @@ public:
 
     //Funciones Network
     Q_INVOKABLE QByteArray getHttpFile(QByteArray url);
+    Q_INVOKABLE QStringList getLocalIps();
     void httpReadyRead();
     Q_INVOKABLE void downloadGitHubZip(const QString &url, const QString &outputFileName = "downloaded.zip");
     Q_INVOKABLE bool uncompressZip(const QString &zipFilePath, const QString &destinationDir);

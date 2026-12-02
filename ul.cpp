@@ -1600,3 +1600,23 @@ void UL::sendFinished()
     setUploadState(respuentaSendDatos->readAll());
 }
 
+
+QStringList UL::getLocalIps()
+{
+    //Devuelve las IPv4 locales (Wi-Fi, ethernet, punto de acceso) para usarlas con WebSocketServer.
+    QStringList ips;
+    const QList<QNetworkInterface> interfaces = QNetworkInterface::allInterfaces();
+    for(const QNetworkInterface &iface : interfaces){
+        if(!(iface.flags() & QNetworkInterface::IsUp) || !(iface.flags() & QNetworkInterface::IsRunning) || (iface.flags() & QNetworkInterface::IsLoopBack)){
+            continue;
+        }
+        const QList<QNetworkAddressEntry> entries = iface.addressEntries();
+        for(const QNetworkAddressEntry &entry : entries){
+            const QHostAddress addr = entry.ip();
+            if(addr.protocol() == QAbstractSocket::IPv4Protocol && !ips.contains(addr.toString())){
+                ips.append(addr.toString());
+            }
+        }
+    }
+    return ips;
+}
