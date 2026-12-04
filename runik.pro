@@ -5,6 +5,7 @@ QT += quick sql core gui
 QT += network multimedia
 QT += websockets
 QT += texttospeech
+QT += sensors
 
 QT += quick3d shadertools
 
