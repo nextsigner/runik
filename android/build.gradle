@@ -79,7 +79,11 @@ android {
 
     packagingOptions {
         jniLibs {
-            useLegacyPackaging = legacyPackaging
+            // true: Android extrae las librerías al instalar. Hace falta para poder
+            // ejecutar wabot (libwabot.so, el puente de WhatsApp, ver WHATSAPP.md).
+            useLegacyPackaging = true
+            // wabot ya viene sin símbolos: no tocarlo
+            keepDebugSymbols += '**/libwabot.so'
         }
     }
 

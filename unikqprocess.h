@@ -28,6 +28,12 @@ public:
     Q_INVOKABLE void upkill(){
         this->kill();
     }
+    // Arranca un programa con argumentos (textos de QML). Devuelve true si arrancó.
+    // Lo usa, por ejemplo, wabot (ver WHATSAPP.md).
+    Q_INVOKABLE bool iniciar(const QString programa, const QStringList argumentos){
+        this->start(programa, argumentos);
+        return this->waitForStarted(5000);
+    }
 //    Q_INVOKABLE void write(const QByteArray cmd){
 //        this->write(cmd);
 //    }
