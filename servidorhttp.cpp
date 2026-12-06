@@ -16,6 +16,7 @@
 #include <QMimeDatabase>
 #include <QNetworkInterface>
 #include <QDebug>
+#include <algorithm>
 
 ServidorHttp::ServidorHttp(QObject *parent) : QObject(parent) {}
 
@@ -116,9 +117,34 @@ void ServidorHttp::quitarArchivo(const QString &ruta)
     m_memoria.remove(ruta.startsWith(QLatin1Char('/')) ? ruta : QStringLiteral("/") + ruta);
 }
 
+// Prioridad de la interfaz: primero Wi-Fi / punto de acceso / ethernet (la red de la casa),
+// después lo desconocido y al final datos móviles y VPN (no sirven para los de la casa).
+static int prioridadInterfaz(const QString &nombreIface)
+{
+    const QString n = nombreIface.toLower();
+    static const char *red[] = {"wlan", "swlan", "ap", "softap", "wl", "eth", "en", "wifi"};
+    static const char *movil[] = {"rmnet", "ccmni", "rev_rmnet", "v4-", "pdp", "wwan", "ccemni", "seth", "clat"};
+    static const char *vpn[] = {"tun", "ppp", "ipsec", "wg", "tap"};
+    for (const char *p : red) if (n.startsWith(QLatin1String(p))) return 0;
+    for (const char *p : movil) if (n.startsWith(QLatin1String(p))) return 2;
+    for (const char *p : vpn) if (n.startsWith(QLatin1String(p))) return 3;
+    return 1;
+}
+
+// Dentro de la misma prioridad: 192.168.x.x, después 10.x.x.x, después 172.16-31.x.x, después el resto.
+static int prioridadIp(const QHostAddress &a)
+{
+    const quint32 v = a.toIPv4Address();
+    if ((v >> 16) == 0xC0A8) return 0;                       // 192.168.0.0/16
+    if ((v >> 24) == 10) return 1;                            // 10.0.0.0/8
+    if ((v >> 20) == (0xAC10 >> 4)) return 2;                 // 172.16.0.0/12
+    return 3;
+}
+
 QStringList ServidorHttp::ipsLocales() const
 {
-    QStringList ips;
+    struct Ip { QString ip; int pIface; int pIp; };
+    QList<Ip> lista;
     const QList<QNetworkInterface> interfaces = QNetworkInterface::allInterfaces();
     for (const QNetworkInterface &iface : interfaces) {
         if (!(iface.flags() & QNetworkInterface::IsUp) || !(iface.flags() & QNetworkInterface::IsRunning)
@@ -126,10 +152,17 @@ QStringList ServidorHttp::ipsLocales() const
             continue;
         for (const QNetworkAddressEntry &entry : iface.addressEntries()) {
             const QHostAddress a = entry.ip();
-            if (a.protocol() == QAbstractSocket::IPv4Protocol && !ips.contains(a.toString()))
-                ips.append(a.toString());
+            if (a.protocol() != QAbstractSocket::IPv4Protocol) continue;
+            bool repetida = false;
+            for (const Ip &x : lista) if (x.ip == a.toString()) repetida = true;
+            if (!repetida) lista.append({a.toString(), prioridadInterfaz(iface.name()), prioridadIp(a)});
         }
     }
+    std::stable_sort(lista.begin(), lista.end(), [](const Ip &x, const Ip &y) {
+        return x.pIface != y.pIface ? x.pIface < y.pIface : x.pIp < y.pIp;
+    });
+    QStringList ips;
+    for (const Ip &x : lista) ips.append(x.ip);
     return ips;
 }
 

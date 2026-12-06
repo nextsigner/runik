@@ -65,7 +65,8 @@ Item {
 - `ponerArchivo(ruta, contenido, tipo)` / `quitarArchivo(ruta)`: archivos en
   memoria, por ejemplo una página armada como texto en QML. Tienen prioridad
   sobre `carpeta`.
-- `ipsLocales()` → IPv4 del equipo.
+- `ipsLocales()` → IPv4 del equipo, la mejor primero (Wi-Fi, punto de acceso o
+  ethernet antes que datos móviles o VPN). `direcciones` sigue el mismo orden.
 - `onPeticionAtendida(metodo, ruta, ip, estado)`: aviso de cada petición.
 
 ### Qué puede devolver el manejador

@@ -70,7 +70,8 @@ public:
     // Archivo en memoria (tiene prioridad sobre "carpeta"). ruta: "/index.html", "/app.js"...
     Q_INVOKABLE void ponerArchivo(const QString &ruta, const QString &contenido, const QString &tipo = QString());
     Q_INVOKABLE void quitarArchivo(const QString &ruta);
-    // IPv4 locales del equipo (Wi-Fi, ethernet, punto de acceso)
+    // IPv4 locales del equipo, la mejor primero: Wi-Fi / punto de acceso / ethernet,
+    // y al final datos móviles y VPN (ver prioridadInterfaz en el .cpp)
     Q_INVOKABLE QStringList ipsLocales() const;
 
 signals:
