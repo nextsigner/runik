@@ -4,6 +4,7 @@ DESTDIR = $$PWD/bin
 QT += quick sql core gui
 QT += network multimedia
 QT += websockets
+QT += httpserver
 QT += texttospeech
 QT += sensors
 
@@ -25,6 +26,7 @@ SOURCES += \
         main.cpp \
         qmlerrorlogger.cpp \
         row.cpp \
+        servidorhttp.cpp \
         swissephmanager.cpp \
         ul.cpp \
         unikargsproc.cpp \
@@ -61,6 +63,7 @@ HEADERS += \
     qmlclipboardadapter.h \
     qmlerrorlogger.h \
     row.h \
+    servidorhttp.h \
     swissephmanager.h \
     ul.h \
     unikargsproc.h \

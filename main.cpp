@@ -12,6 +12,7 @@
 #include "accesibilidad.h"
 #include "ventana.h"
 #include "instancias.h"
+#include "servidorhttp.h"
 
 int main(int argc, char *argv[])
 {
@@ -73,6 +74,8 @@ int main(int argc, char *argv[])
     qmlRegisterType<UL>("unik.Unik", 1, 0, "Unik");
     qmlRegisterType<UnikQProcess>("unik.UnikQProcess", 1, 0, "UnikQProcess");
     qmlRegisterType<SwissEphManager>("swe", 1, 0, "Swe");
+    // Servidor HTTP para las apps QML (páginas para navegadores de la red): ver HTTP.md
+    qmlRegisterType<ServidorHttp>("runik.ServidorHttp", 1, 0, "ServidorHttp");
     engine.rootContext()->setContextProperty("unik", &u);
     engine.rootContext()->setContextProperty("engine", &engine);
     engine.rootContext()->setContextProperty("clipboard", &clipboard);
