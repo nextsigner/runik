@@ -9,6 +9,7 @@ QT += texttospeech
 QT += sensors
 
 QT += quick3d shadertools
+QT += quick3dparticles
 
 android {
     # Forzar alineación de ELF de 16k para compatibilidad con Android 15/16
