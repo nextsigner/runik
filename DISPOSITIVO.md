@@ -13,6 +13,7 @@ Runik agrega el objeto global `dispositivo` y mete en el APK el módulo
 | `dispositivo.brillo(0.05)` | Brillo de la ventana, de 0 a 1. `-1` vuelve al brillo del sistema. |
 | `dispositivo.pedirUbicacion()` | Pide el permiso de ubicación precisa (GPS). |
 | `dispositivo.ubicacion` | `0` sin pedir, `1` permitida, `2` negada. |
+| `dispositivo.fuentesGps` | Fuentes de GPS que trae el APK (ej. `["android"]`). Vacío = Runik sin Qt Positioning. |
 
 La vibración se manda como **alarma**: Android la deja pasar con el teléfono en silencio.
 

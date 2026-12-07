@@ -11,6 +11,7 @@ QT += sensors
 # Qt Positioning instalado, Runik compila igual, pero sin GPS.
 qtHaveModule(positioning) {
     QT += positioning
+    DEFINES += RUNIK_GPS
 } else {
     message("Falta Qt Positioning: instalarlo con el Maintenance Tool para tener GPS")
 }

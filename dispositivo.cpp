@@ -5,6 +5,12 @@
 #include <QPermissions>
 #include <QDebug>
 
+#ifdef RUNIK_GPS
+// Usar Qt Positioning desde C++ obliga a enlazarlo, así androiddeployqt
+// mete en el APK la librería y el plugin de GPS de Android.
+#include <QGeoPositionInfoSource>
+#endif
+
 #ifdef Q_OS_ANDROID
 #include <QJniObject>
 #include <QJniEnvironment>
@@ -74,6 +80,7 @@ static QJniObject ventanaAndroid(QJniEnvironment &env)
 Dispositivo::Dispositivo(QObject *parent) : QObject(parent)
 {
     revisarUbicacion();
+    qDebug() << "[Dispositivo] fuentes de GPS:" << fuentesGps();
 }
 
 static QLocationPermission permisoUbicacion()
@@ -82,6 +89,15 @@ static QLocationPermission permisoUbicacion()
     p.setAccuracy(QLocationPermission::Precise);
     p.setAvailability(QLocationPermission::WhenInUse);
     return p;
+}
+
+QStringList Dispositivo::fuentesGps() const
+{
+#ifdef RUNIK_GPS
+    return QGeoPositionInfoSource::availableSources();
+#else
+    return QStringList();
+#endif
 }
 
 void Dispositivo::revisarUbicacion()

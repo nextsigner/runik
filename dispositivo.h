@@ -3,6 +3,7 @@
 
 #include <QObject>
 #include <QVariantList>
+#include <QStringList>
 
 // Cosas del teléfono para las apps QML de Runik.
 // Se expone en QML como el objeto global "dispositivo". Ver DISPOSITIVO.md
@@ -23,6 +24,8 @@ class Dispositivo : public QObject
     Q_OBJECT
     Q_PROPERTY(bool pantallaEncendida READ pantallaEncendida WRITE setPantallaEncendida NOTIFY pantallaEncendidaChanged)
     Q_PROPERTY(int ubicacion READ ubicacion NOTIFY ubicacionChanged)
+    // Fuentes de GPS que trae el APK (vacío = Runik compilado sin Qt Positioning)
+    Q_PROPERTY(QStringList fuentesGps READ fuentesGps CONSTANT)
 
 public:
     explicit Dispositivo(QObject *parent = nullptr);
@@ -30,6 +33,7 @@ public:
     bool pantallaEncendida() const { return m_pantallaEncendida; }
     void setPantallaEncendida(bool v);
     int ubicacion() const { return m_ubicacion; }
+    QStringList fuentesGps() const;
 
     Q_INVOKABLE void vibrar(int ms = 500);
     Q_INVOKABLE void vibrarPatron(const QVariantList &patron);
