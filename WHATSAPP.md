@@ -54,7 +54,7 @@ En la PC (Linux) se puede probar compilándolo con `go build` en `wabot/` y corr
 | `GET /grupos` | `{grupos:[{id, nombre}]}`: los grupos de la cuenta. |
 | `POST /enviar` `{"chat":"...@g.us","texto":"Hola"}` | Manda un mensaje. `chat` es el `id` de un grupo o de una persona. Devuelve `{ok, id}`. |
 | `POST /encuesta` `{"chat":"...","pregunta":"¿Cuál?","opciones":["A","B"],"maximo":1}` | Manda una encuesta (de 2 a 12 opciones; `maximo`: cuántas se pueden marcar). Devuelve `{ok, id}`. |
-| `POST /borrar` `{"chat":"...","id":"..."}` | Borra para todos un mensaje o encuesta que mandó el bot (`id` es el que devolvió `/enviar` o `/encuesta`). WhatsApp deja borrar hasta unos 2 días después. |
+| `POST /borrar` `{"chat":"...","id":"...","de":"..."}` | Borra para todos un mensaje. Sin `de`: uno que mandó el bot (`id` es el que devolvió `/enviar` o `/encuesta`). Con `de` (el `de` de un evento): el mensaje de otra persona; en un grupo, solo si el bot es administrador. WhatsApp deja borrar hasta unos 2 días después. |
 | `GET /eventos?desde=N` | Lo que llegó después del evento `N`: `{ultimo, eventos:[...]}`. Guarda los últimos 1000. |
 | `POST /salir` | Cierra la sesión de WhatsApp (desvincula el dispositivo). |
 | `POST /terminar` | Cierra wabot. |
@@ -64,8 +64,9 @@ Si WhatsApp no está conectado, `/enviar`, `/encuesta` y `/grupos` responden 503
 ### Eventos
 
 ```json
-{"n": 12, "tipo": "mensaje", "chat": "1203...@g.us", "de": "5491122334455@s.whatsapp.net",
+{"n": 12, "tipo": "mensaje", "id": "3EB0C4...", "chat": "1203...@g.us", "de": "5491122334455@s.whatsapp.net",
  "nombre": "Nico", "texto": "hola", "hora": 1765000000000}
+{"n": 14, "tipo": "otro", "id": "3EB0D9...", "chat": "1203...@g.us", "de": "1234567@lid", "nombre": "Nico", "hora": 1765000002000}
 {"n": 13, "tipo": "voto", "chat": "1203...@g.us", "de": "1234567@lid", "nombre": "Nico",
  "encuesta": "3EB0A1...", "opciones": ["3 Tordillo"], "hora": 1765000001000}
 ```
@@ -74,6 +75,10 @@ Si WhatsApp no está conectado, `/enviar`, `/encuesta` y `/grupos` responden 503
   según el grupo). `nombre` es el nombre que la persona puso en su WhatsApp.
 - En un voto, `opciones` son las que tiene marcadas **ahora** (si cambia el voto llega otro
   evento; si lo saca, llega con la lista vacía). Solo llegan votos de encuestas mandadas por wabot.
-- `deMi: true` marca lo que mandó la propia cuenta del bot (desde otro dispositivo).
+- `tipo: "otro"`: foto, video, audio, sticker, documento… (sin texto). Con su `id` y `de` se
+  puede borrar con `/borrar`.
+- `deMi: true` marca lo que mandó la propia cuenta del bot desde otro dispositivo (por
+  ejemplo, si el bot está vinculado a tu propia cuenta y votás desde tu celular). En ese caso
+  `nombre` es el nombre de la cuenta.
 
 La app pregunta `/eventos?desde=<último n que vio>` cada medio segundo, más o menos.

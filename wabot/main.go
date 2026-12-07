@@ -10,7 +10,8 @@
 //	GET  /grupos              grupos de la cuenta [{id, nombre}]
 //	POST /enviar              {"chat":"...@g.us", "texto":"..."} -> {"ok":true, "id":"..."}
 //	POST /encuesta            {"chat":"...", "pregunta":"...", "opciones":["a","b"], "maximo":1} -> {"ok":true, "id":"..."}
-//	POST /borrar              {"chat":"...", "id":"..."} borra para todos un mensaje que mandó el bot
+//	POST /borrar              {"chat":"...", "id":"...", "de":"..."} borra para todos un mensaje
+//	                          (del bot, o de otro si "de" es su id y el bot es administrador del grupo)
 //	GET  /eventos?desde=N     mensajes y votos recibidos después del evento N
 //	POST /salir               cierra la sesión de WhatsApp (desvincula)
 //	POST /terminar            cierra el programa
@@ -44,11 +45,12 @@ import (
 	waLog "go.mau.fi/whatsmeow/util/log"
 )
 
-const version = "1.1"
+const version = "1.2"
 
 type Evento struct {
 	N        int64    `json:"n"`
-	Tipo     string   `json:"tipo"` // "mensaje" o "voto"
+	Tipo     string   `json:"tipo"` // "mensaje" (texto), "otro" (foto, sticker, audio…) o "voto"
+	ID       string   `json:"id,omitempty"`
 	Chat     string   `json:"chat"`
 	De       string   `json:"de"`
 	Nombre   string   `json:"nombre"`
@@ -254,6 +256,13 @@ func manejar(evt interface{}) {
 	case *events.Message:
 		chat := v.Info.Chat.String()
 		de := v.Info.Sender.ToNonAD().String()
+		nombre := v.Info.PushName
+		if nombre == "" && v.Info.IsFromMe && cli.Store.PushName != "" {
+			nombre = cli.Store.PushName // lo que se manda desde el celular de la propia cuenta
+		}
+		if v.Message.GetProtocolMessage() != nil || v.Message.GetReactionMessage() != nil {
+			return // borrados, ediciones, reacciones: no son mensajes nuevos
+		}
 		if pu := v.Message.GetPollUpdateMessage(); pu != nil {
 			id := pu.GetPollCreationMessageKey().GetID()
 			mu.Lock()
@@ -276,7 +285,7 @@ func manejar(evt interface{}) {
 					}
 				}
 			}
-			agregar(Evento{Tipo: "voto", Chat: chat, De: de, Nombre: v.Info.PushName, Encuesta: id,
+			agregar(Evento{Tipo: "voto", Chat: chat, De: de, Nombre: nombre, Encuesta: id,
 				Opciones: elegidas, Hora: v.Info.Timestamp.UnixMilli(), DeMi: v.Info.IsFromMe})
 			return
 		}
@@ -284,10 +293,14 @@ func manejar(evt interface{}) {
 		if texto == "" {
 			texto = v.Message.GetExtendedTextMessage().GetText()
 		}
+		tipo := "mensaje"
 		if texto == "" {
-			return
+			if v.Info.MediaType == "" && v.Info.Type != "media" {
+				return
+			}
+			tipo = "otro"
 		}
-		agregar(Evento{Tipo: "mensaje", Chat: chat, De: de, Nombre: v.Info.PushName, Texto: texto,
+		agregar(Evento{Tipo: tipo, ID: v.Info.ID, Chat: chat, De: de, Nombre: nombre, Texto: texto,
 			Hora: v.Info.Timestamp.UnixMilli(), DeMi: v.Info.IsFromMe})
 	}
 }
@@ -486,7 +499,7 @@ func rutas() *http.ServeMux {
 		responder(w, 200, map[string]interface{}{"ok": true, "id": res.ID})
 	})
 	m.HandleFunc("/borrar", func(w http.ResponseWriter, r *http.Request) {
-		var d struct{ Chat, Id string }
+		var d struct{ Chat, Id, De string }
 		if leer(r, &d) != nil || d.Chat == "" || d.Id == "" {
 			fallo(w, 400, "faltan chat o id")
 			return
@@ -499,7 +512,15 @@ func rutas() *http.ServeMux {
 			fallo(w, 400, "chat inválido")
 			return
 		}
-		if _, err := cli.RevokeMessage(contexto, jid, d.Id); err != nil {
+		var de types.JID
+		if d.De != "" {
+			if de, err = types.ParseJID(d.De); err != nil {
+				fallo(w, 400, "de inválido")
+				return
+			}
+		}
+		// mensaje propio o (si el bot es administrador) de otro miembro del grupo
+		if _, err := cli.SendMessage(contexto, jid, cli.BuildRevoke(jid, de, d.Id)); err != nil {
 			fallo(w, 500, err.Error())
 			return
 		}
