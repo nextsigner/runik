@@ -16,6 +16,7 @@
 #include <QJniEnvironment>
 
 // Vibra con el patrón de Android: [espera, vibra, espera, vibra, ...] en ms.
+// Lo hace Vibrador.java (android/src/org/unikode/runik): ver su log "RunikVibrador".
 static void vibrarAndroid(const QList<qint64> &patron)
 {
     if (patron.isEmpty())
@@ -23,44 +24,20 @@ static void vibrarAndroid(const QList<qint64> &patron)
     QNativeInterface::QAndroidApplication::runOnAndroidMainThread([patron]() {
         QJniEnvironment env;
         QJniObject ctx = QNativeInterface::QAndroidApplication::context();
-        if (!ctx.isValid())
+        if (!ctx.isValid()) {
+            qWarning() << "[Dispositivo] vibrar: no hay contexto de Android";
             return;
-        QJniObject vib = ctx.callObjectMethod("getSystemService",
-                                              "(Ljava/lang/String;)Ljava/lang/Object;",
-                                              QJniObject::fromString(QStringLiteral("vibrator")).object<jstring>());
-        if (env.checkAndClearExceptions() || !vib.isValid())
-            return;
-
+        }
         jlongArray arr = env->NewLongArray(patron.size());
         QVector<jlong> datos;
         for (qint64 v : patron)
             datos.append(static_cast<jlong>(v < 0 ? 0 : v));
         env->SetLongArrayRegion(arr, 0, datos.size(), datos.constData());
-
-        const int sdk = QNativeInterface::QAndroidApplication::sdkVersion();
-        if (sdk >= 26) {
-            // VibrationEffect.createWaveform(patron, -1) + AudioAttributes de alarma
-            QJniObject efecto = QJniObject::callStaticObjectMethod(
-                "android/os/VibrationEffect", "createWaveform",
-                "([JI)Landroid/os/VibrationEffect;", arr, jint(-1));
-            QJniObject builder("android/media/AudioAttributes$Builder");
-            QJniObject b2 = builder.callObjectMethod("setUsage",
-                                                     "(I)Landroid/media/AudioAttributes$Builder;",
-                                                     jint(4)); // USAGE_ALARM
-            QJniObject attrs = b2.isValid()
-                ? b2.callObjectMethod("build", "()Landroid/media/AudioAttributes;")
-                : QJniObject();
-            if (efecto.isValid() && attrs.isValid()) {
-                vib.callMethod<void>("vibrate",
-                                     "(Landroid/os/VibrationEffect;Landroid/media/AudioAttributes;)V",
-                                     efecto.object(), attrs.object());
-            } else if (efecto.isValid()) {
-                vib.callMethod<void>("vibrate", "(Landroid/os/VibrationEffect;)V", efecto.object());
-            }
-        } else {
-            vib.callMethod<void>("vibrate", "([JI)V", arr, jint(-1));
-        }
-        env.checkAndClearExceptions();
+        QJniObject::callStaticMethod<void>("org/unikode/runik/Vibrador", "vibrar",
+                                           "(Landroid/content/Context;[J)V",
+                                           ctx.object(), arr);
+        if (env.checkAndClearExceptions(QJniEnvironment::OutputMode::Verbose))
+            qWarning() << "[Dispositivo] vibrar: falló Vibrador.java";
         env->DeleteLocalRef(arr);
     });
 }
@@ -129,22 +106,20 @@ void Dispositivo::vibrar(int ms)
 {
     if (ms <= 0)
         ms = 500;
+    qDebug() << "[Dispositivo] vibrar" << ms << "ms";
 #ifdef Q_OS_ANDROID
     vibrarAndroid({0, ms});
-#else
-    qDebug() << "[Dispositivo] vibrar" << ms << "ms";
 #endif
 }
 
 void Dispositivo::vibrarPatron(const QVariantList &patron)
 {
+    qDebug() << "[Dispositivo] vibrarPatron" << patron;
 #ifdef Q_OS_ANDROID
     QList<qint64> p;
     for (const QVariant &v : patron)
         p.append(v.toLongLong());
     vibrarAndroid(p);
-#else
-    qDebug() << "[Dispositivo] vibrarPatron" << patron;
 #endif
 }
 
@@ -156,11 +131,8 @@ void Dispositivo::cancelarVibracion()
         QJniObject ctx = QNativeInterface::QAndroidApplication::context();
         if (!ctx.isValid())
             return;
-        QJniObject vib = ctx.callObjectMethod("getSystemService",
-                                              "(Ljava/lang/String;)Ljava/lang/Object;",
-                                              QJniObject::fromString(QStringLiteral("vibrator")).object<jstring>());
-        if (!env.checkAndClearExceptions() && vib.isValid())
-            vib.callMethod<void>("cancel");
+        QJniObject::callStaticMethod<void>("org/unikode/runik/Vibrador", "cancelar",
+                                           "(Landroid/content/Context;)V", ctx.object());
         env.checkAndClearExceptions();
     });
 #endif
