@@ -97,6 +97,8 @@ SOURCES += $$PWD/quazip/*.c
 ###<-----QUAZIP-----###
 
 DISTFILES += \
+    apk_release.sh \
+    APK_RELEASE.md \
     android/AndroidManifest.xml \
     android/build.gradle \
     android/src/org/unikode/runik/CapaExploracion.java \
