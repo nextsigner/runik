@@ -54,6 +54,7 @@ En la PC (Linux) se puede probar compilándolo con `go build` en `wabot/` y corr
 | `GET /grupos` | `{grupos:[{id, nombre}]}`: los grupos de la cuenta. |
 | `POST /enviar` `{"chat":"...@g.us","texto":"Hola"}` | Manda un mensaje. `chat` es el `id` de un grupo o de una persona. Devuelve `{ok, id}`. |
 | `POST /encuesta` `{"chat":"...","pregunta":"¿Cuál?","opciones":["A","B"],"maximo":1}` | Manda una encuesta (de 2 a 12 opciones; `maximo`: cuántas se pueden marcar). Devuelve `{ok, id}`. |
+| `POST /borrar` `{"chat":"...","id":"..."}` | Borra para todos un mensaje o encuesta que mandó el bot (`id` es el que devolvió `/enviar` o `/encuesta`). WhatsApp deja borrar hasta unos 2 días después. |
 | `GET /eventos?desde=N` | Lo que llegó después del evento `N`: `{ultimo, eventos:[...]}`. Guarda los últimos 1000. |
 | `POST /salir` | Cierra la sesión de WhatsApp (desvincula el dispositivo). |
 | `POST /terminar` | Cierra wabot. |

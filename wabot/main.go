@@ -10,6 +10,7 @@
 //	GET  /grupos              grupos de la cuenta [{id, nombre}]
 //	POST /enviar              {"chat":"...@g.us", "texto":"..."} -> {"ok":true, "id":"..."}
 //	POST /encuesta            {"chat":"...", "pregunta":"...", "opciones":["a","b"], "maximo":1} -> {"ok":true, "id":"..."}
+//	POST /borrar              {"chat":"...", "id":"..."} borra para todos un mensaje que mandó el bot
 //	GET  /eventos?desde=N     mensajes y votos recibidos después del evento N
 //	POST /salir               cierra la sesión de WhatsApp (desvincula)
 //	POST /terminar            cierra el programa
@@ -43,7 +44,7 @@ import (
 	waLog "go.mau.fi/whatsmeow/util/log"
 )
 
-const version = "1.0"
+const version = "1.1"
 
 type Evento struct {
 	N        int64    `json:"n"`
@@ -483,6 +484,30 @@ func rutas() *http.ServeMux {
 		guardarEncuestas()
 		mu.Unlock()
 		responder(w, 200, map[string]interface{}{"ok": true, "id": res.ID})
+	})
+	m.HandleFunc("/borrar", func(w http.ResponseWriter, r *http.Request) {
+		var d struct{ Chat, Id string }
+		if leer(r, &d) != nil || d.Chat == "" || d.Id == "" {
+			fallo(w, 400, "faltan chat o id")
+			return
+		}
+		if !listo(w) {
+			return
+		}
+		jid, err := types.ParseJID(d.Chat)
+		if err != nil {
+			fallo(w, 400, "chat inválido")
+			return
+		}
+		if _, err := cli.RevokeMessage(contexto, jid, d.Id); err != nil {
+			fallo(w, 500, err.Error())
+			return
+		}
+		mu.Lock()
+		delete(encuestas, d.Id)
+		guardarEncuestas()
+		mu.Unlock()
+		responder(w, 200, map[string]interface{}{"ok": true})
 	})
 	m.HandleFunc("/eventos", func(w http.ResponseWriter, r *http.Request) {
 		var desde int64
