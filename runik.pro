@@ -7,7 +7,13 @@ QT += websockets
 QT += httpserver
 QT += texttospeech
 QT += sensors
-QT += positioning
+# GPS para las apps QML (ubi). Si el kit de Qt no tiene el módulo
+# Qt Positioning instalado, Runik compila igual, pero sin GPS.
+qtHaveModule(positioning) {
+    QT += positioning
+} else {
+    message("Falta Qt Positioning: instalarlo con el Maintenance Tool para tener GPS")
+}
 
 QT += quick3d shadertools
 QT += quick3dparticles
