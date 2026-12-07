@@ -13,6 +13,7 @@
 #include "ventana.h"
 #include "instancias.h"
 #include "servidorhttp.h"
+#include "dispositivo.h"
 
 int main(int argc, char *argv[])
 {
@@ -92,6 +93,10 @@ int main(int argc, char *argv[])
     // Varias instancias de Runik a la vez (ranuras 2 y 3): ver INSTANCIAS.md
     Instancias instancias;
     engine.rootContext()->setContextProperty("instancias", &instancias);
+
+    // Vibración, pantalla encendida, brillo y permiso de GPS: ver DISPOSITIVO.md
+    Dispositivo dispositivo;
+    engine.rootContext()->setContextProperty("dispositivo", &dispositivo);
 #ifdef Q_OS_ANDROID
     engine.addImportPath("assets:/modules");
 #else

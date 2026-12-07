@@ -7,6 +7,7 @@ QT += websockets
 QT += httpserver
 QT += texttospeech
 QT += sensors
+QT += positioning
 
 QT += quick3d shadertools
 QT += quick3dparticles
@@ -23,6 +24,7 @@ DEFINES += QT_DISABLE_DEPRECATED_BEFORE=0x060000
 SOURCES += \
         accesibilidad.cpp \
         androidshare.cpp \
+        dispositivo.cpp \
         instancias.cpp \
         main.cpp \
         qmlerrorlogger.cpp \
@@ -60,6 +62,7 @@ else: unix:!android: target.path = /opt/$${TARGET}/bin
 HEADERS += \
     accesibilidad.h \
     androidshare.h \
+    dispositivo.h \
     instancias.h \
     qmlclipboardadapter.h \
     qmlerrorlogger.h \

@@ -1,0 +1,39 @@
+# Objeto `dispositivo` y GPS en apps QML para Runik
+
+Runik agrega el objeto global `dispositivo` y mete en el APK el módulo
+`QtPositioning` (GPS), para apps como **ubi** (avisos de bajada en el colectivo).
+
+## Objeto global `dispositivo`
+| Miembro | Para qué |
+|---|---|
+| `dispositivo.vibrar(ms)` | Vibra `ms` milisegundos (500 si no se indica). |
+| `dispositivo.vibrarPatron([0, 800, 300, 800])` | Patrón: espera, vibra, espera, vibra… (en ms). |
+| `dispositivo.cancelarVibracion()` | Corta la vibración. |
+| `dispositivo.pantallaEncendida = true` | La pantalla no se apaga sola mientras la app está abierta. |
+| `dispositivo.brillo(0.05)` | Brillo de la ventana, de 0 a 1. `-1` vuelve al brillo del sistema. |
+| `dispositivo.pedirUbicacion()` | Pide el permiso de ubicación precisa (GPS). |
+| `dispositivo.ubicacion` | `0` sin pedir, `1` permitida, `2` negada. |
+
+La vibración se manda como **alarma**: Android la deja pasar con el teléfono en silencio.
+
+## GPS
+```qml
+import QtPositioning
+
+PositionSource {
+    active: dispositivo.ubicacion === 1
+    updateInterval: 2000
+    preferredPositioningMethods: PositionSource.SatellitePositioningMethods
+    onPositionChanged: {
+        let c = position.coordinate
+        console.log(c.latitude, c.longitude, position.horizontalAccuracy)
+        // distancia en metros a otro punto:
+        let d = c.distanceTo(QtPositioning.coordinate(-34.6037, -58.3816))
+    }
+}
+Component.onCompleted: dispositivo.pedirUbicacion()
+```
+
+**Importante:** Android frena el GPS de las apps que no están a la vista. Para seguir
+un viaje, la app debe quedar abierta: usar `dispositivo.pantallaEncendida = true`
+y, para ahorrar batería, `dispositivo.brillo(0.02)`.

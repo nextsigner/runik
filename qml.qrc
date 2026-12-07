@@ -6,6 +6,7 @@
         <file>ModulosWebSockets.qml</file>
         <file>ModulosTTS.qml</file>
         <file>ModulosSensores.qml</file>
+        <file>ModulosPosicion.qml</file>
         <file>ModulosParticulas3D.qml</file>
     </qresource>
 </RCC>
