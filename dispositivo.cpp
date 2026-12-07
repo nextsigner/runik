@@ -184,3 +184,70 @@ void Dispositivo::brillo(qreal valor)
     qDebug() << "[Dispositivo] brillo" << valor;
 #endif
 }
+
+// Limita los cuadros por segundo: le pide a Android que la pantalla funcione a "fps" Hz
+// (ej. 60 en un celular de 120 Hz). Qt dibuja al ritmo de la pantalla (vsync), así que con la
+// pantalla a 60 Hz las apps QML quedan en 60 cuadros por segundo, más parejos y con menos
+// calor. Busca el modo de pantalla de la misma resolución con la frecuencia más cercana y lo
+// pone como preferido de esta ventana (preferredDisplayModeId), además de preferredRefreshRate.
+// fps <= 0 lo deja libre otra vez (lo que elija Android). Si el usuario forzó la frecuencia
+// máxima en los ajustes del teléfono, Android puede no hacer caso.
+void Dispositivo::limitarFps(int fps)
+{
+    if (fps < 0)
+        fps = 0;
+    if (fps != m_fpsLimite) {
+        m_fpsLimite = fps;
+        emit fpsLimiteChanged();
+    }
+    qDebug() << "[Dispositivo] limitarFps" << fps;
+#ifdef Q_OS_ANDROID
+    QNativeInterface::QAndroidApplication::runOnAndroidMainThread([fps]() {
+        QJniEnvironment env;
+        QJniObject win = ventanaAndroid(env);
+        if (!win.isValid())
+            return;
+        QJniObject lp = win.callObjectMethod("getAttributes", "()Landroid/view/WindowManager$LayoutParams;");
+        if (env.checkAndClearExceptions() || !lp.isValid())
+            return;
+        jint modoId = 0;
+        if (fps > 0) {
+            QJniObject wm = win.callObjectMethod("getWindowManager", "()Landroid/view/WindowManager;");
+            QJniObject disp = wm.isValid() ? wm.callObjectMethod("getDefaultDisplay", "()Landroid/view/Display;") : QJniObject();
+            if (env.checkAndClearExceptions())
+                disp = QJniObject();
+            if (disp.isValid()) {
+                QJniObject actual = disp.callObjectMethod("getMode", "()Landroid/view/Display$Mode;");
+                QJniObject modos = disp.callObjectMethod("getSupportedModes", "()[Landroid/view/Display$Mode;");
+                if (!env.checkAndClearExceptions() && actual.isValid() && modos.isValid()) {
+                    const jint ancho = actual.callMethod<jint>("getPhysicalWidth");
+                    const jint alto = actual.callMethod<jint>("getPhysicalHeight");
+                    jobjectArray arr = static_cast<jobjectArray>(modos.object());
+                    const jsize n = env->GetArrayLength(arr);
+                    float mejorDif = 1e9f;
+                    for (jsize i = 0; i < n; ++i) {
+                        QJniObject m = QJniObject::fromLocalRef(env->GetObjectArrayElement(arr, i));
+                        if (m.callMethod<jint>("getPhysicalWidth") != ancho || m.callMethod<jint>("getPhysicalHeight") != alto)
+                            continue;
+                        const float hz = m.callMethod<jfloat>("getRefreshRate");
+                        qDebug() << "[Dispositivo] modo de pantalla" << m.callMethod<jint>("getModeId") << hz << "Hz";
+                        const float dif = qAbs(hz - fps);
+                        if (dif < mejorDif) {
+                            mejorDif = dif;
+                            modoId = m.callMethod<jint>("getModeId");
+                        }
+                    }
+                    env.checkAndClearExceptions();
+                }
+            }
+        }
+        lp.setField<jint>("preferredDisplayModeId", modoId);
+        lp.setField<jfloat>("preferredRefreshRate", static_cast<jfloat>(fps));
+        win.callMethod<void>("setAttributes", "(Landroid/view/WindowManager$LayoutParams;)V", lp.object());
+        if (env.checkAndClearExceptions(QJniEnvironment::OutputMode::Verbose))
+            qWarning() << "[Dispositivo] limitarFps: Android no aceptó el cambio";
+        else
+            qDebug() << "[Dispositivo] limitarFps: modo de pantalla preferido" << modoId;
+    });
+#endif
+}
