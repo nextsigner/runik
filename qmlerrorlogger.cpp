@@ -11,6 +11,11 @@ void myMessageOutput(QtMsgType type, const QMessageLogContext &context, const QS
 {
     Q_UNUSED(context);
 
+    // avisos que Android/Qt repite todo el tiempo y no sirven (cada uno costaba copiar el log entero)
+    if (msg.contains(QLatin1String("Low latency performance mode not set"))
+        || msg.contains(QLatin1String("Failed to start frame")))
+        return;
+
     // Solo nos interesan los errores y advertencias del motor QML
     if (type == QtWarningMsg || type == QtCriticalMsg || type == QtFatalMsg) {
         // Usa un mutex para garantizar la seguridad del hilo
@@ -43,5 +48,8 @@ QVariantList QmlErrorLogger::messages() const
 void QmlErrorLogger::appendMessage(const QString &message)
 {
     m_messages.append(message);
+    // solo los últimos 200 (antes crecía sin límite)
+    while (m_messages.size() > 200) m_messages.removeFirst();
+    emit nuevoMensaje(message);
     emit messagesChanged();
 }

@@ -254,17 +254,10 @@ Window {
     }
     Connections{
         target: qmlErrorLogger
-        onMessagesChanged:{
-            //if(Qt.platform.os==='linux' && app.enableQmlErrorLog && apps.dev && ap){
-            //app.flags=Qt.Window
-            //app.visibility="Maximized"
+        // (antes leía qmlErrorLogger.messages en cada aviso: copiaba todo el log cada vez)
+        function onNuevoMensaje(msg){
             if(!app.isRunikStart && !app.dev)return
-            let msg=qmlErrorLogger.messages[qmlErrorLogger.messages.length-1]
-            if(msg.indexOf('Failed to start frame')<0){
-                l(msg)
-            }
-
-            //}
+            l(msg)
         }
     }
 

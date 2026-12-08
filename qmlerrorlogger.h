@@ -15,6 +15,7 @@ public:
 
 signals:
     void messagesChanged();
+    void nuevoMensaje(const QString &mensaje);   // el último, sin copiar toda la lista
 
 public slots:
     void appendMessage(const QString &message);
