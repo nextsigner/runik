@@ -98,6 +98,7 @@ SOURCES += $$PWD/quazip/*.c
 
 DISTFILES += \
     apk_release.sh \
+    deploy_to_release.sh \
     APK_RELEASE.md \
     android/AndroidManifest.xml \
     android/build.gradle \

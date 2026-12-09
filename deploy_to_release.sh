@@ -1,0 +1,96 @@
+#!/bin/bash
+# Publica el APK de Runik en GitHub Releases (nextsigner/runik).
+#
+# Pregunta si se publica también la versión de 32 bits (armeabi-v7a):
+#   - Sí: publica los dos APK (arm64-v8a y armeabi-v7a) con el mismo número de versión.
+#   - No: publica solo el de 64 bits (arm64-v8a).
+# Copia cada APK a /home/ns/gd/apks como runik_<versión>_<arquitectura>.apk
+# (ej. runik_v1.12.9_arm64-v8a.apk) y después lo sube con gh.
+# Si el release de esa versión ya existe, reemplaza los APK que tengan el mismo nombre.
+#
+# Uso, desde la carpeta de runik:  bash deploy_to_release.sh
+# Necesita gh (GitHub CLI) con la sesión iniciada: gh auth login
+# Variables para cambiar: BUILD (carpeta de compilaciones), DESTINO, REPO.
+
+set -e
+cd "$(dirname "$0")"
+
+REPO="${REPO:-nextsigner/runik}"
+BUILD="${BUILD:-$PWD/build}"
+DESTINO="${DESTINO:-/home/ns/gd/apks}"
+
+# APK firmado más nuevo de una arquitectura (busca en todas las carpetas de compilación)
+buscar_apk() {
+    find "$BUILD" -type f -path "*$1*" -name '*release-signed.apk' -printf '%T@ %p\n' 2>/dev/null \
+        | sort -n | tail -n 1 | cut -d' ' -f2-
+}
+
+# --- gh listo ---
+if ! command -v gh >/dev/null 2>&1; then
+    echo "No está instalado gh (GitHub CLI). Instalalo y corré: gh auth login"
+    exit 1
+fi
+if ! gh auth status >/dev/null 2>&1; then
+    echo "gh no tiene la sesión iniciada. Corré: gh auth login"
+    exit 1
+fi
+
+# --- ¿32 bits? ---
+read -r -p "¿Publicar también la versión de 32 bits (armeabi-v7a)? [s/N]: " R32
+case "$R32" in
+    s|S|si|Si|SI|sí|Sí|y|Y) ARQS="arm64-v8a armeabi-v7a" ;;
+    *)                      ARQS="arm64-v8a" ;;
+esac
+
+# --- versión ---
+SUGERIDA="v$(( $(date +%Y) - 2025 )).$(date +%-m).$(date +%-d)"
+read -r -p "Número de versión [$SUGERIDA]: " VERSION
+VERSION="${VERSION:-$SUGERIDA}"
+VERSION="${VERSION// /}"
+case "$VERSION" in v*) ;; *) VERSION="v$VERSION" ;; esac
+
+# --- buscar y copiar los APK ---
+mkdir -p "$DESTINO"
+ARCHIVOS=()
+for ARQ in $ARQS; do
+    # las carpetas de Qt Creator usan _ en vez de - (arm64_v8a, armeabi_v7a)
+    APK=$(buscar_apk "${ARQ//-/_}")
+    if [ -z "$APK" ]; then
+        echo "No encontré ningún *release-signed.apk de $ARQ en $BUILD"
+        echo "¿Compilaste en Release con 'Firmar paquete' activado para $ARQ?"
+        exit 1
+    fi
+    NOMBRE="runik_${VERSION}_${ARQ}.apk"
+    cp "$APK" "$DESTINO/$NOMBRE"
+    echo "$ARQ: $APK"
+    echo "      copiado a $DESTINO/$NOMBRE ($(date -r "$APK" '+%d/%m/%Y %H:%M'))"
+    ARCHIVOS+=("$DESTINO/$NOMBRE")
+done
+
+# --- confirmar ---
+echo
+echo "Se va a publicar en $REPO, release $VERSION:"
+for f in "${ARCHIVOS[@]}"; do echo "   $(basename "$f")"; done
+read -r -p "¿Seguir? [S/n]: " OK
+case "$OK" in n|N|no|No|NO) echo "Cancelado. Los APK quedaron copiados en $DESTINO."; exit 0 ;; esac
+
+# --- notas del release ---
+NOTAS="Runik $VERSION
+
+- runik_${VERSION}_arm64-v8a.apk: celulares y equipos de 64 bits (la mayoría de los actuales)."
+if [[ "$ARQS" == *armeabi-v7a* ]]; then
+    NOTAS="$NOTAS
+- runik_${VERSION}_armeabi-v7a.apk: equipos de 32 bits (ej. radios Android de auto)."
+fi
+
+# --- gh ---
+if gh release view "$VERSION" -R "$REPO" >/dev/null 2>&1; then
+    echo "El release $VERSION ya existe: subo los APK (reemplaza los del mismo nombre)."
+    gh release upload "$VERSION" "${ARCHIVOS[@]}" -R "$REPO" --clobber
+else
+    gh release create "$VERSION" "${ARCHIVOS[@]}" -R "$REPO" \
+        --title "Runik $VERSION" --notes "$NOTAS"
+fi
+
+echo
+echo "Listo: https://github.com/$REPO/releases/tag/$VERSION"
