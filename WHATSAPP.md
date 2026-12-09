@@ -4,7 +4,7 @@ Runik trae **wabot**, un programa chico que conecta las apps QML con WhatsApp. S
 que una app lea y escriba en un chat o grupo: mandar mensajes, mandar encuestas y recibir
 los mensajes y los votos de la gente.
 
-- Va dentro del APK como `libwabot.so` (en `android/libs/arm64-v8a/`). No es una librería
+- Va dentro del APK como `libwabot.so` (en `android/libs/arm64-v8a/` y, para 32 bits, en `android/libs/armeabi-v7a/`). No es una librería
   de verdad: es un ejecutable. Se llama así porque Android solo deja ejecutar programas
   que vienen en la carpeta de librerías de la app.
 - Se vincula a una cuenta de WhatsApp como **dispositivo vinculado** (igual que WhatsApp Web).
@@ -17,8 +17,9 @@ los mensajes y los votos de la gente.
   no hay que volver a vincular.
 
 El código está en `wabot/` (Go, con la librería [whatsmeow](https://github.com/tulir/whatsmeow)).
-Para recompilarlo: instalar Go 1.26 o más nuevo y correr `sh wabot/compilar.sh`. No hace
-falta el NDK.
+Para recompilarlo: instalar Go 1.26 o más nuevo y correr `sh wabot/compilar.sh` (compila 64 y
+32 bits; `sh wabot/compilar.sh 64` o `32` para uno solo). El de 64 bits no necesita el NDK; el de
+32 bits sí (Go no compila Android de 32 bits sin él).
 
 ## Arrancarlo desde QML
 

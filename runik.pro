@@ -108,7 +108,8 @@ DISTFILES += \
     android/res/values/libs.xml \
     android/res/xml/qtprovider_paths.xml
 
-contains(ANDROID_TARGET_ARCH,arm64-v8a) {
+# Para todas las arquitecturas (arm64-v8a y armeabi-v7a)
+android {
     ANDROID_PACKAGE_SOURCE_DIR = \
         $$PWD/android
 }
