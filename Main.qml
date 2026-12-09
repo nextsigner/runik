@@ -1281,7 +1281,7 @@ Window {
             spacing: app.fs*0.5
             anchors.centerIn: parent
             Repeater{
-                model: ['Historial', 'Ajustes', '¿Cómo se usa?', 'Acerca de', 'Contacto', 'Términos y condiciones']
+                model: ['Historial', 'Ajustes', '¿Cómo se usa?', 'Compartir Runik', 'Acerca de', 'Contacto', 'Términos y condiciones']
                 BotonVerde{
                     text: modelData
                     width: app.fs*13
@@ -1292,6 +1292,7 @@ Window {
                         if(modelData==='¿Cómo se usa?')xComoSeUsa.visible=true
                         if(modelData==='Acerca de')xAcercaDe.visible=true
                         if(modelData==='Contacto')xContacto.visible=true
+                        if(modelData==='Compartir Runik')compartirRunik()
                         if(modelData==='Términos y condiciones'){
                             xTerminos.modoAceptar=false
                             xTerminos.visible=true
@@ -1299,6 +1300,16 @@ Window {
                     }
                 }
             }
+        }
+    }
+    // Compartir el enlace de descarga de Runik (página de Releases de GitHub).
+    // En Android abre el menú "Compartir"; en la PC copia el enlace al portapapeles.
+    property string urlReleasesRunik: 'https://github.com/nextsigner/runik/releases'
+    function compartirRunik(){
+        let texto='Descargá Runik: '+urlReleasesRunik
+        if(!AndroidShare.compartirTexto(texto, 'Compartir Runik')){
+            clipboard.setText(urlReleasesRunik)
+            console.log('Enlace de Runik copiado al portapapeles: '+urlReleasesRunik)
         }
     }
     // Pregunta al presionar Enter en el campo de texto: ¿Cargar o Actualizar?
