@@ -13,6 +13,7 @@
 //	POST /borrar              {"chat":"...", "id":"...", "de":"..."} borra para todos un mensaje
 //	                          (del bot, o de otro si "de" es su id y el bot es administrador del grupo)
 //	GET  /eventos?desde=N     mensajes y votos recibidos después del evento N
+//	GET  /foto?de=ID          foto de perfil (JPG) de una persona (el "de" de un evento); 404 si no tiene o la oculta
 //	POST /salir               cierra la sesión de WhatsApp (desvincula)
 //	POST /terminar            cierra el programa
 //
@@ -25,6 +26,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -45,7 +47,7 @@ import (
 	waLog "go.mau.fi/whatsmeow/util/log"
 )
 
-const version = "1.2"
+const version = "1.3"
 
 type Evento struct {
 	N        int64    `json:"n"`
@@ -80,7 +82,16 @@ var (
 	eventos   []Evento
 	ultimoN   int64
 	encuestas = map[string]*Encuesta{}
+
+	// fotos de perfil ya bajadas (id -> JPG; nil = no tiene o la oculta), por 30 minutos
+	muFotos sync.Mutex
+	fotos   = map[string]fotoGuardada{}
 )
+
+type fotoGuardada struct {
+	jpg  []byte
+	hora time.Time
+}
 
 func main() {
 	flag.StringVar(&datos, "datos", "", "carpeta donde guardar la sesión")
@@ -529,6 +540,50 @@ func rutas() *http.ServeMux {
 		guardarEncuestas()
 		mu.Unlock()
 		responder(w, 200, map[string]interface{}{"ok": true})
+	})
+	m.HandleFunc("/foto", func(w http.ResponseWriter, r *http.Request) {
+		de := r.URL.Query().Get("de")
+		if de == "" {
+			http.Error(w, "falta de", 400)
+			return
+		}
+		muFotos.Lock()
+		f, hay := fotos[de]
+		muFotos.Unlock()
+		if !hay || time.Since(f.hora) > 30*time.Minute {
+			if cli == nil || cli.Store.ID == nil || !cli.IsConnected() {
+				http.Error(w, "WhatsApp no está conectado", 503)
+				return
+			}
+			jid, err := types.ParseJID(de)
+			if err != nil {
+				http.Error(w, "id inválido", 400)
+				return
+			}
+			f = fotoGuardada{hora: time.Now()}
+			info, err := cli.GetProfilePictureInfo(contexto, jid, &whatsmeow.GetProfilePictureParams{Preview: true})
+			if err == nil && info != nil && info.URL != "" {
+				cl := http.Client{Timeout: 15 * time.Second}
+				if res, err := cl.Get(info.URL); err == nil {
+					if res.StatusCode == 200 {
+						f.jpg, _ = io.ReadAll(io.LimitReader(res.Body, 2<<20))
+					}
+					res.Body.Close()
+				}
+			} else if err != nil {
+				log.Printf("foto de %s: %v", de, err)
+			}
+			muFotos.Lock()
+			fotos[de] = f
+			muFotos.Unlock()
+		}
+		if len(f.jpg) == 0 {
+			http.Error(w, "sin foto", 404)
+			return
+		}
+		w.Header().Set("Content-Type", "image/jpeg")
+		w.Header().Set("Cache-Control", "max-age=1800")
+		w.Write(f.jpg)
 	})
 	m.HandleFunc("/eventos", func(w http.ResponseWriter, r *http.Request) {
 		var desde int64

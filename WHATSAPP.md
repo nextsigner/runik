@@ -57,6 +57,7 @@ En la PC (Linux) se puede probar compilándolo con `go build` en `wabot/` y corr
 | `POST /encuesta` `{"chat":"...","pregunta":"¿Cuál?","opciones":["A","B"],"maximo":1}` | Manda una encuesta (de 2 a 12 opciones; `maximo`: cuántas se pueden marcar). Devuelve `{ok, id}`. |
 | `POST /borrar` `{"chat":"...","id":"...","de":"..."}` | Borra para todos un mensaje. Sin `de`: uno que mandó el bot (`id` es el que devolvió `/enviar` o `/encuesta`). Con `de` (el `de` de un evento): el mensaje de otra persona; en un grupo, solo si el bot es administrador. WhatsApp deja borrar hasta unos 2 días después. |
 | `GET /eventos?desde=N` | Lo que llegó después del evento `N`: `{ultimo, eventos:[...]}`. Guarda los últimos 1000. |
+| `GET /foto?de=...` | Foto de perfil (JPG chico) de una persona; `de` es el de un evento (wabot 1.3). 404 si no tiene foto o la oculta por privacidad. Queda guardada 30 minutos. |
 | `POST /salir` | Cierra la sesión de WhatsApp (desvincula el dispositivo). |
 | `POST /terminar` | Cierra wabot. |
 
