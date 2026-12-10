@@ -299,6 +299,12 @@ void UL::sqliteClose()
 bool UL::isStorageManagerGranted()
 {
 #ifdef Q_OS_ANDROID
+    // isExternalStorageManager() existe recién desde Android 11 (API 30).
+    // En Android 10 o menor (ej. radio del auto) se usa el permiso clásico de escritura.
+    if (QNativeInterface::QAndroidApplication::sdkVersion() < 30) {
+        QPermission storagePerm = QVariant::fromValue(QString("android.permission.WRITE_EXTERNAL_STORAGE")).value<QPermission>();
+        return qApp->checkPermission(storagePerm) == Qt::PermissionStatus::Granted;
+    }
     // 1. Invocamos a android.os.Environment.isExternalStorageManager()
     // Esta es la forma oficial de saber si tenemos el permiso de "Administrar todos los archivos"
     jboolean granted = QJniObject::callStaticMethod<jboolean>(
@@ -340,6 +346,11 @@ void UL::checkPermissions()
     }
 #endif
 #ifdef Q_OS_ANDROID
+    // "Acceso a todos los archivos" existe recién desde Android 11 (API 30).
+    // En Android 10 el campo Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION
+    // no existe y leerlo dejaba una excepción JNI pendiente que cerraba Runik al abrir.
+    if (QNativeInterface::QAndroidApplication::sdkVersion() < 30)
+        return;
     // 1. Obtener el nombre del paquete nativo (Package Name)
     QJniObject context = QNativeInterface::QAndroidApplication::context();
     QString packageName = context.callObjectMethod("getPackageName", "()Ljava/lang/String;").toString();
@@ -354,9 +365,7 @@ void UL::checkPermissions()
     // 3. Crear el Intent para la configuración de "All Files Access"
     // Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION
     QJniObject intent("android/content/Intent", "(Ljava/lang/String;Landroid/net/Uri;)V",
-                      QJniObject::getStaticObjectField("android/provider/Settings",
-                                                       "ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION",
-                                                       "Ljava/lang/String;").object(),
+                      QJniObject::fromString("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION").object(),
                       packageUri.object());
 
     // 4. Lanzar la actividad
