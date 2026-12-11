@@ -243,6 +243,8 @@ Window {
         property bool autoLoad: true
         // Ajustes: tamaño del texto de la GUI (1.0 = normal)
         property real escalaTexto: 1.0
+        // Accesibilidad: true si la persona es no vidente (se pregunta al primer inicio)
+        property bool noVidente: false
     }
     // Términos y condiciones: se aceptan una sola vez para todas las
     // ventanas de Runik (sin category, a diferencia de "apps")
@@ -251,6 +253,8 @@ Window {
         // false hasta que el usuario los acepta
         property bool terminosAceptados: false
         property string fechaTerminos: ''
+        // true cuando ya se preguntó (al primer inicio) si activar la accesibilidad para no videntes
+        property bool preguntaNoVidenteHecha: false
     }
     Connections{
         target: qmlErrorLogger
@@ -1006,6 +1010,14 @@ Window {
         }else if(!app.isRunikStart){
             iconApp.source='qrc:/logo.png'
         }
+        // Primera vez: antes de los términos, preguntar si activar la accesibilidad para no videntes
+        if(!legal.preguntaNoVidenteHecha){
+            xNoVidente.visible=true
+            return
+        }
+        continuarInicio()
+    }
+    function continuarInicio(){
         if(!legal.terminosAceptados){
             // Primera vez: no se usa Runik hasta aceptar los términos
             xTerminos.modoAceptar=true
@@ -1899,9 +1911,136 @@ Window {
         }
     }
 
+    // Primer inicio: ¿activar la accesibilidad para personas no videntes?
+    // Se usa en modo exploración: tocar o arrastrar un dedo lee lo que hay debajo y
+    // el doble toque en un botón lo elige.
+    //  - Con TalkBack: lo hace TalkBack con las propiedades Accessible (doble toque = onPressAction).
+    //  - Sin TalkBack: el MouseArea dice el nombre con accesibilidad.decir() y el doble toque elige.
+    // Un toque simple nunca elige, para no responder sin querer.
+    Rectangle{
+        id: xNoVidente
+        visible: false
+        z: 50
+        color: 'black'
+        anchors.fill: parent
+        property var uItem: null
+        readonly property bool hayTalkback: typeof accesibilidad!=='undefined' && accesibilidad.talkback
+        readonly property string pregunta: '¿Activar la accesibilidad para personas no videntes en Runik?'
+        readonly property string ayuda: 'Deslizá un dedo por la pantalla para escuchar las opciones y tocá dos veces sobre Sí o No para elegir.'
+        function hablar(t){
+            if(typeof accesibilidad==='undefined')return
+            if(hayTalkback)accesibilidad.anunciar(t)
+            else accesibilidad.decir(t)
+        }
+        function elegir(noVidente){
+            apps.noVidente=noVidente
+            legal.preguntaNoVidenteHecha=true
+            xNoVidente.visible=false
+            hablar(noVidente?'Accesibilidad para personas no videntes activada.':'Accesibilidad para personas no videntes desactivada.')
+            app.continuarInicio()
+        }
+        function itemEn(x, y){
+            let L=[btnNoVidenteSi, btnNoVidenteNo, txtNoVidentePregunta]
+            for(let i=0;i<L.length;i++){
+                let p=L[i].mapFromItem(xNoVidente, x, y)
+                if(L[i].contains(p))return L[i]
+            }
+            return null
+        }
+        onVisibleChanged: if(visible)tNoVidenteAnunciar.restart()
+        Timer{
+            id: tNoVidenteAnunciar
+            interval: 900
+            onTriggered: xNoVidente.hablar(xNoVidente.pregunta+' '+xNoVidente.ayuda)
+        }
+        // Exploración con un dedo sin TalkBack (con TalkBack los toques no llegan acá)
+        MouseArea{
+            id: maExplorarNoVidente
+            anchors.fill: parent
+            onPressed: (mouse) => maExplorarNoVidente.explorar(mouse.x, mouse.y)
+            onPositionChanged: (mouse) => maExplorarNoVidente.explorar(mouse.x, mouse.y)
+            onReleased: xNoVidente.uItem=null
+            onDoubleClicked: (mouse) => {
+                let it=xNoVidente.itemEn(mouse.x, mouse.y)
+                if(it===btnNoVidenteSi)xNoVidente.elegir(true)
+                else if(it===btnNoVidenteNo)xNoVidente.elegir(false)
+            }
+            function explorar(x, y){
+                let it=xNoVidente.itemEn(x, y)
+                if(it && it!==xNoVidente.uItem){
+                    xNoVidente.uItem=it
+                    xNoVidente.hablar(it.Accessible.name)
+                }
+            }
+        }
+        Column{
+            anchors.fill: parent
+            anchors.margins: app.fs
+            spacing: app.fs
+            Text{
+                id: txtNoVidentePregunta
+                width: parent.width
+                text: xNoVidente.pregunta
+                color: 'white'
+                font.pixelSize: app.fs*1.8
+                font.bold: true
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
+                Accessible.role: Accessible.StaticText
+                Accessible.name: xNoVidente.pregunta+' '+xNoVidente.ayuda
+            }
+            Rectangle{
+                id: btnNoVidenteSi
+                width: parent.width
+                height: (parent.height-txtNoVidentePregunta.height-parent.spacing*2)/2
+                color: 'black'
+                border.width: app.fs*0.2
+                border.color: 'white'
+                radius: app.fs*0.5
+                Accessible.role: Accessible.Button
+                Accessible.name: 'Sí, activar la accesibilidad para personas no videntes'
+                Accessible.description: 'Tocá dos veces para elegir'
+                Accessible.focusable: true
+                Accessible.onPressAction: xNoVidente.elegir(true)
+                Text{
+                    anchors.centerIn: parent
+                    text: 'SÍ'
+                    color: 'white'
+                    font.pixelSize: app.fs*4
+                    font.bold: true
+                    Accessible.ignored: true
+                }
+            }
+            Rectangle{
+                id: btnNoVidenteNo
+                width: parent.width
+                height: btnNoVidenteSi.height
+                color: 'black'
+                border.width: app.fs*0.2
+                border.color: 'white'
+                radius: app.fs*0.5
+                Accessible.role: Accessible.Button
+                Accessible.name: 'No, usar Runik sin la accesibilidad para personas no videntes'
+                Accessible.description: 'Tocá dos veces para elegir'
+                Accessible.focusable: true
+                Accessible.onPressAction: xNoVidente.elegir(false)
+                Text{
+                    anchors.centerIn: parent
+                    text: 'NO'
+                    color: 'white'
+                    font.pixelSize: app.fs*4
+                    font.bold: true
+                    Accessible.ignored: true
+                }
+            }
+        }
+    }
+
     Shortcut{
         sequence: 'Esc'
         onActivated: {
+            // En la pregunta de accesibilidad hay que elegir Sí o No: Atrás no hace nada
+            if(xNoVidente.visible)return
             if(xCargarActualizar.visible){
                 xCargarActualizar.cerrar()
                 return

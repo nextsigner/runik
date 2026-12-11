@@ -119,3 +119,17 @@ cambiarle el tamaño y cerrarla.
 | `ventana.pip` | `true` mientras Runik está en la ventanita (la app puede ocultar sus botones). |
 | `ventana.entrarPiP(ancho, alto)` | Pasa a la ventanita con esa proporción (ej. `3, 4`). |
 | `ventana.autoPiP(true, ancho, alto)` | Al tocar Inicio, Runik pasa sola a la ventanita. `autoPiP(false)` lo apaga. |
+
+## Pregunta de primer inicio: `apps.noVidente`
+La primera vez que se abre Runik, antes de los términos y condiciones, aparece una pantalla
+negra con la pregunta *"¿Activar la accesibilidad para personas no videntes en Runik?"* y
+dos botones grandes, **SÍ** y **NO**. Funciona en modo exploración:
+
+| Con TalkBack | Sin TalkBack |
+|---|---|
+| Tocar o arrastrar un dedo: TalkBack lee la pregunta o el botón (`Accessible.name`) | Tocar o arrastrar un dedo: Runik dice en voz alta lo que hay debajo (`accesibilidad.decir`) |
+| Doble toque sobre un botón: lo elige (`Accessible.onPressAction`) | Doble toque sobre un botón: lo elige |
+
+Un toque simple nunca elige. La respuesta se guarda en el `Settings` de id `apps` como
+`noVidente` (`true`/`false`) y en `legal.preguntaNoVidenteHecha` que ya se preguntó
+(no se vuelve a preguntar). Atrás/Esc no hace nada en esa pantalla: hay que elegir.
