@@ -897,7 +897,7 @@ Window {
                     console.log("¡Archivo descargado en la ruta temporal!: " + filePath);
                     let descomprimido=unikObj.uncompressZip(filePath, folder)
                     if(descomprimido && unikObj.fileExist(mainFile)){
-                        apps.uIdApp=unikObj.uUrl
+                        if(!app.abriendoAyuda)apps.uIdApp=unikObj.uUrl
                         msg="Se ha descomprimido el arhivo!\nCarpeta: "+folder
                         msg+="\nCarpeta final: "+folderQml
                         let files=unikObj.getFileList(folderQml, '*.*')
@@ -936,9 +936,10 @@ Window {
             unik.addImportPath(folderQml+'/modules')
         }
         engine.load(mainFile)
-        if(tiAppId.text!=='0' && app.isRunikStart){
+        if(tiAppId.text!=='0' && app.isRunikStart && !app.abriendoAyuda){
             apps.uIdApp=tiAppId.text
         }
+        app.abriendoAyuda=false
         app.close()
         return true
     }
@@ -1105,7 +1106,10 @@ Window {
                     text: xFalloDescarga.hayAnterior?'No, volver':'Aceptar'
                     font.pixelSize: app.fs
                     anchors.horizontalCenter: parent.horizontalCenter
-                    onClicked: xFalloDescarga.visible=false
+                    onClicked: {
+                        xFalloDescarga.visible=false
+                        app.abriendoAyuda=false
+                    }
                 }
             }
         }
@@ -1485,7 +1489,7 @@ Window {
             spacing: app.fs*0.5
             anchors.centerIn: parent
             Repeater{
-                model: ['Historial', 'Ajustes', '¿Cómo se usa?', 'Compartir Runik', 'Acerca de', 'Contacto', 'Términos y condiciones']
+                model: ['Historial', 'Ajustes', '¿Cómo se usa?', '¿Cómo usar Runik?', 'Compartir Runik', 'Acerca de', 'Contacto', 'Términos y condiciones']
                 BotonVerde{
                     text: modelData
                     width: app.fs*13
@@ -1494,6 +1498,7 @@ Window {
                         if(modelData==='Historial')getHistorial()
                         if(modelData==='Ajustes')xAjustes.visible=true
                         if(modelData==='¿Cómo se usa?')xComoSeUsa.visible=true
+                        if(modelData==='¿Cómo usar Runik?')abrirAyuda()
                         if(modelData==='Acerca de')xAcercaDe.visible=true
                         if(modelData==='Contacto')xContacto.visible=true
                         if(modelData==='Compartir Runik')compartirRunik()
@@ -1505,6 +1510,17 @@ Window {
                 }
             }
         }
+    }
+    // Ayuda: descarga la última versión de runik-help y la abre (menú "¿Cómo usar Runik?").
+    // No queda guardada como la última app (para "Auto cargar última app").
+    property string urlAyuda: 'https://github.com/nextsigner/runik-help'
+    property bool abriendoAyuda: false
+    function abrirAyuda(){
+        app.abriendoAyuda=true
+        unikObj.cProject='runik-help'
+        unikObj.uUrl=app.urlAyuda
+        xDescarga.iniciar('Ayuda de Runik')
+        unikObj.downloadGitHubZip(getGitHubZipUrl(app.urlAyuda), 'runik-help_main.zip')
     }
     // Compartir el enlace de descarga de Runik (página de Releases de GitHub).
     // En Android abre el menú "Compartir"; en la PC copia el enlace al portapapeles.
@@ -1982,6 +1998,7 @@ Window {
                +'• <b>Crear ícono</b> (el cuadrado con +): pone un ícono de la app elegida en la pantalla de inicio, para abrirla directo.<br><br>'
                +'<b>4. Menú</b> (las 3 rayitas)<br>'
                +'• <b>Ajustes</b>: cambiar el tamaño del texto y borrar la copia descargada (caché) de una app.<br>'
+               +'• <b>¿Cómo usar Runik?</b>: abre la ayuda completa (modo básico, modo avanzado y novedades).<br>'
                +'• <b>Acerca de</b>, <b>Contacto</b> y <b>Términos y condiciones</b>.<br><br>'
                +'<b>5. En la TV</b><br>'
                +'Con el celular espejado en la TV (por ejemplo con Roku y Smart Connect), acostá el teléfono: '
