@@ -608,6 +608,10 @@ public:
 
 
     //Funciones Restart
+    // Reinicia Runik y le pasa "param" (como un acceso directo). Ver ENLACES.md
+    Q_INVOKABLE void reiniciar(const QString &param);
+    // Pedido pendiente de un enlace runik:// ("git=https://github.com/..."), o ""
+    Q_INVOKABLE QString tomarEnlace();
     Q_INVOKABLE void restart(const QStringList &args, const QString &newWorkingDirectory);
     Q_INVOKABLE void restartApp();
     Q_INVOKABLE void restartApp(QString args);

@@ -450,142 +450,91 @@ QList<QString> UL::getFolderFileList(const QByteArray folder)
     return  ret;
 }
 
+// Reinicia Runik. "param" llega a la nueva sesión como si viniera de un acceso
+// directo: en QML lo devuelve getRunikLaunchParameter() y lo procesa
+// procParams() de Main.qml (varios pedidos separados con "|", por ejemplo
+// "git=https://github.com/nextsigner/movete" o "folder=/ruta|dev").
+// Ver ENLACES.md.
+void UL::reiniciar(const QString &param)
+{
+    qDebug() << "Reiniciando Runik con el parámetro:" << param;
+    // Esperar un poco para que los Settings de QML se guarden en disco
+    // (en Android el proceso se termina de golpe)
+    QTimer::singleShot(800, [param]() {
+#ifdef Q_OS_ANDROID
+        QNativeInterface::QAndroidApplication::runOnAndroidMainThread([param]() {
+            QJniEnvironment env;
+            QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+            if (!ctx.isValid()) {
+                qWarning() << "reiniciar: no hay contexto de Android";
+                return;
+            }
+            QJniObject::callStaticMethod<void>(
+                "org/unikode/runik/RunikFenix", "reiniciar",
+                "(Landroid/content/Context;Ljava/lang/String;)V",
+                ctx.object(), QJniObject::fromString(param).object<jstring>());
+            if (env.checkAndClearExceptions())
+                qWarning() << "reiniciar: falló RunikFenix.reiniciar";
+        });
+#else
+        QStringList a;
+        if (!param.isEmpty())
+            a << QStringLiteral("-runik_param=") + param;
+        QProcess::startDetached(QCoreApplication::applicationFilePath(), a);
+        QCoreApplication::quit();
+#endif
+    });
+}
+
+// Compatibilidad: los argumentos se unen con "|" y se pasan a reiniciar().
 void UL::restart(const QStringList &args, const QString &newWorkingDirectory)
 {
-    Q_UNUSED(args);
     Q_UNUSED(newWorkingDirectory);
-
-    qDebug() << "Programando reinicio seguro en Android...";
-
-    // 1. Obtener el contexto de Android
-    QJniObject context = QNativeInterface::QAndroidApplication::context();
-    if (!context.isValid()) {
-        qWarning() << "No se pudo obtener el contexto de Android.";
-        return;
-    }
-
-    // 2. Obtener el paquete y su Intent de lanzamiento
-    QJniObject packageName = context.callObjectMethod("getPackageName", "()Ljava/lang/String;");
-    QJniObject packageManager = context.callObjectMethod("getPackageManager", "()Landroid/content/pm/PackageManager;");
-
-    if (!packageManager.isValid() || !packageName.isValid()) {
-        qWarning() << "No se pudo acceder al PackageManager.";
-        return;
-    }
-
-    QJniObject launchIntent = packageManager.callObjectMethod(
-        "getLaunchIntentForPackage",
-        "(Ljava/lang/String;)Landroid/content/Intent;",
-        packageName.object<jstring>()
-        );
-
-    if (!launchIntent.isValid()) {
-        qWarning() << "No se pudo obtener el Intent de lanzamiento.";
-        return;
-    }
-
-    // Limpiar tareas anteriores para evitar duplicar pilas de actividades
-    jint intentFlags = 0x4000000 | 0x10000000 | 0x00008000; // CLEAR_TASK | NEW_TASK | CLEAR_TOP
-    launchIntent.callObjectMethod("addFlags", "(I)Landroid/content/Intent;", intentFlags);
-
-    // 3. Crear el PendingIntent
-    jint pendingFlags = 0x04000000 | 0x08000000; // FLAG_IMMUTABLE | FLAG_UPDATE_CURRENT
-    QJniObject pendingIntent = QJniObject::callStaticObjectMethod(
-        "android/app/PendingIntent",
-        "getActivity",
-        "(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;",
-        context.object<jobject>(),
-        0,
-        launchIntent.object<jobject>(),
-        pendingFlags
-        );
-
-    if (!pendingIntent.isValid()) {
-        qWarning() << "No se pudo crear el PendingIntent.";
-    } else {
-        // 4. Configurar el AlarmManager para que dispare el arranque en 400 ms
-        QJniObject alarmManager = context.callObjectMethod(
-            "getSystemService",
-            "(Ljava/lang/String;)Ljava/lang/Object;",
-            QJniObject::fromString("alarm").object<jstring>()
-            );
-
-        if (alarmManager.isValid()) {
-            jlong currentTime = QJniObject::callStaticMethod<jlong>("java/lang/System", "currentTimeMillis");
-            jlong triggerTime = currentTime + 400;
-            jint alarmType = 0; // AlarmManager.RTC
-
-            alarmManager.callMethod<void>(
-                "set",
-                "(IJLandroid/app/PendingIntent;)V",
-                alarmType,
-                triggerTime,
-                pendingIntent.object<jobject>()
-                );
-            qDebug() << "Alarma de sistema configurada con éxito.";
-        }
-    }
-
-    // 5. Cierre suave: En lugar de matar el proceso por la fuerza con std::exit,
-    // programamos la salida de Qt a través del event loop unos milisegundos después
-    // para que el motor gráfico cierre sus hilos ordenadamente.
-    QTimer::singleShot(100, []() {
-        QCoreApplication::quit();
-    });
+    reiniciar(args.join(QStringLiteral("|")));
 }
 
 void UL::restartApp()
 {
-
-#ifndef Q_OS_ANDROID
-#ifndef Q_OS_IOS
-    qApp->quit();
-    //QProcess::startDetached(qApp->arguments()[0], qApp->arguments());
-    QProcess::startDetached(qApp->arguments()[0], QStringList());
-#endif
-#else
-    //qApp->quit();
-    //QProcess::startDetached(qApp->arguments()[0], qApp->arguments());
-
-    /*auto activity = QtAndroid::androidActivity();
-    auto packageManager = activity.callObjectMethod("getPackageManager", "()Landroid/content/pm/PackageManager;");
-
-    auto activityIntent = packageManager.callObjectMethod("getLaunchIntentForPackage",
-                                                          "(Ljava/lang/String;)Landroid/content/Intent;",
-                                                          activity.callObjectMethod("getPackageName",
-                                                                                    "()Ljava/lang/String;").object());
-
-    auto pendingIntent = QAndroidJniObject::callStaticObjectMethod("android/app/PendingIntent", "getActivity",
-                                                                   "(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;",
-                                                                   activity.object(), jint(0), activityIntent.object(),
-                                                                   QAndroidJniObject::getStaticField<jint>("android/content/Intent",
-                                                                                                           "FLAG_ACTIVITY_CLEAR_TOP"));
-
-    auto alarmManager = activity.callObjectMethod("getSystemService",
-                                                  "(Ljava/lang/String;)Ljava/lang/Object;",
-                                                  QAndroidJniObject::getStaticObjectField("android/content/Context",
-                                                                                          "ALARM_SERVICE",
-                                                                                          "Ljava/lang/String;").object());
-
-    alarmManager.callMethod<void>("set",
-                                  "(IJLandroid/app/PendingIntent;)V",
-                                  QAndroidJniObject::getStaticField<jint>("android/app/AlarmManager", "RTC"),
-                                  jlong(QDateTime::currentMSecsSinceEpoch() + 1500), pendingIntent.object());
-
-    qApp->quit();*/
-#endif
-    //emit restartingApp();
+    reiniciar(QString());
 }
 
 void UL::restartApp(QString args)
 {
-    qApp->quit();
-    QStringList al = args.split(",");
-    qDebug()<<"Restarting executable "<<qApp->applicationFilePath();
-#ifdef Q_OS_LINUX
-    QProcess::startDetached(qApp->applicationFilePath(), al);
+    reiniciar(args.split(QStringLiteral(",")).join(QStringLiteral("|")));
+}
+
+// Pedido pendiente de un enlace runik:// (ver RunikEnlace.java). Lo devuelve
+// una sola vez y lo borra. "" si no hay.
+QString UL::tomarEnlace()
+{
+#ifdef Q_OS_ANDROID
+    QJniEnvironment env;
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    if (!ctx.isValid())
+        return QString();
+    QJniObject r = QJniObject::callStaticObjectMethod(
+        "org/unikode/runik/RunikEnlace", "tomarEnlace",
+        "(Landroid/content/Context;)Ljava/lang/String;", ctx.object());
+    if (env.checkAndClearExceptions() || !r.isValid())
+        return QString();
+    return r.toString();
 #else
-    QProcess::startDetached(qApp->arguments()[0], al);
+    // En escritorio: "runik runik://git=https://..." (una sola vez)
+    static bool tomado = false;
+    if (tomado)
+        return QString();
+    const QStringList args = QCoreApplication::arguments();
+    for (const QString &a : args) {
+        if (a.startsWith(QStringLiteral("runik://"), Qt::CaseInsensitive)) {
+            tomado = true;
+            QString r = a.mid(8);
+            while (r.endsWith(QLatin1Char('/')))
+                r.chop(1);
+            if (r.startsWith(QStringLiteral("git=https://github.com/"), Qt::CaseInsensitive))
+                return r;
+        }
+    }
+    return QString();
 #endif
 }
 

@@ -153,6 +153,38 @@
                 android:value="true" />
         </activity>
 
+        <!-- Enlaces runik://git=https://github.com/... (tocados o compartidos,
+             por ejemplo desde WhatsApp). Ver ENLACES.md -->
+        <activity
+            android:name="org.unikode.runik.RunikEnlace"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:label="Abrir en Runik"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="runik" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- Reinicio de Runik con parámetros: corre en otro proceso para poder
+             cerrar y volver a abrir Runik (unik.reiniciar(...), ver ENLACES.md) -->
+        <activity
+            android:name="org.unikode.runik.RunikFenix"
+            android:process=":fenix"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.qtprovider"

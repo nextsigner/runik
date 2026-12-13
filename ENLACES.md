@@ -1,0 +1,47 @@
+# Enlaces runik:// y reinicio con parámetros
+
+## Enlaces
+
+```
+runik://git=https://github.com/nextsigner/movete
+```
+
+- **Compartir** (por ejemplo desde WhatsApp): mantener apretado el mensaje con el
+  enlace → Compartir → **Abrir en Runik**. WhatsApp no deja tocar enlaces que no
+  sean http/https, por eso se usa Compartir.
+- **Tocar** el enlace desde una app o página que sí lo permita.
+
+Runik se abre (o pasa al frente), descarga la versión nueva del repositorio y abre la app.
+Si la descarga falla, muestra el cartel de actualización fallida.
+Por seguridad, desde un enlace solo se acepta `git=https://github.com/...`.
+
+Funciona aunque Runik esté cerrado: `RunikEnlace.java` guarda el pedido y el Timer
+de `Main.qml` lo toma con `unikObj.tomarEnlace()`.
+
+## Reinicio con parámetros
+
+Desde cualquier app QML (con el objeto global `unik`) o desde `Main.qml` (`unikObj`):
+
+```qml
+unik.reiniciar("git=https://github.com/nextsigner/movete")   // reinicia y abre movete
+unik.reiniciar("folder=/ruta/a/la/app|dev")                    // varios pedidos con "|"
+unik.reiniciar("")                                             // reinicio normal
+```
+
+Al volver a iniciar, el parámetro llega igual que el de un acceso directo
+(`getRunikLaunchParameter()`) y lo procesa `procParams()` de `Main.qml`:
+
+| Pedido | Qué hace |
+|---|---|
+| `git=url` | Actualiza la app de ese repositorio y la abre |
+| `folder=carpeta` | Abre la app que ya está en esa carpeta |
+| `dev` | Activa el modo desarrollador (`app.dev`) |
+
+Para sumar otros modos, se agregan en `procParams()`.
+
+En Android, Qt no puede volver a arrancar dentro del mismo proceso: `RunikFenix.java`
+(en el proceso `:fenix`) cierra el proceso de Runik y lo vuelve a abrir con el parámetro.
+Se espera 0,8 s antes de cerrar para que se guarden los Settings.
+
+`restart(args, carpeta)`, `restartApp()` y `restartApp("a,b")` siguen existiendo y
+ahora llaman a `reiniciar()`.

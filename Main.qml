@@ -1088,7 +1088,22 @@ Window {
             if(!legal.terminosAceptados)return
             let param = unikObj.getRunikLaunchParameter();
             if (param !== "" && param !== app.uParams) {
+                app.uParams=param
                 procParams(param)
+                return
+            }
+            // Enlace runik://git=https://github.com/... tocado o compartido
+            // con Runik (por ejemplo desde WhatsApp). Ver ENLACES.md
+            if(app.nInstancia<=1 && typeof unikObj.tomarEnlace==='function'){
+                let enlace=unikObj.tomarEnlace()
+                if(enlace!==''){
+                    console.log('Enlace recibido: '+enlace)
+                    app.show()
+                    app.raise()
+                    app.requestActivate()
+                    statusText.text='Enlace recibido: '+enlace
+                    procParams(enlace)
+                }
             }
         }
     }
@@ -2185,7 +2200,12 @@ Window {
 
     function procParams(param){
         if(app.isRunikStart && param.indexOf('runik-start')>=0)return
+        // Pedidos separados con "|": "git=url", "folder=carpeta", "dev"
+        // (ver ENLACES.md; llegan de accesos directos, enlaces o unik.reiniciar)
         let m00=param.split('|')
+        for(var i1=0; i1 < m00.length; i1++){
+            if(m00[i1].trim()==='dev')app.dev=true
+        }
         for(var i0=0; i0 < m00.length; i0++){
             let arg=m00[i0]
             if(arg.indexOf('folder=')>=0){
