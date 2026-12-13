@@ -38,6 +38,8 @@ Window {
     property bool apaisado: width>height
     property int fs: (apaisado?width*0.035*escalaApaisado:width*0.035)*apps.escalaTexto
     property var uAppsList: []
+    // Apps de apps.json (raíz de la rama main de nextsigner/runik): [{id, nombre, url}]
+    property var uAppsJson: []
     // Texto de los términos y condiciones
     property string textoTerminos: '<b>TÉRMINOS Y CONDICIONES DE USO DE RUNIK</b><br>'
         +'Última actualización: 30 de noviembre de 2026<br><br>'
@@ -387,6 +389,10 @@ Window {
                     font.pixelSize: app.fs
                     onClicked: {
                         let url=tiAppId.text
+                        if(url.indexOf('https:')!==0 && urlDeCodigo(url.trim())!==''){
+                            url=urlDeCodigo(url.trim())
+                        }
+                        if(url.endsWith('/'))url=url.slice(0, -1)
                         let m0=url.split('/')
                         let pn=m0[m0.length-1]
                         unikObj.cProject=pn
@@ -485,7 +491,7 @@ Window {
                                         xDescarga.iniciar(unikObj.cProject)
                                         let descargado = unikObj.downloadGitHubZip(urlZipFile, args[1]+"_main.zip");
                                         if(descargado){
-                                            apps.uIdApp=url
+                                            apps.uIdApp=tiAppId.text
                                         }
                                     }
                                 }
@@ -2147,29 +2153,78 @@ Window {
         log.text+=t+'\n'
         xLog.visible=true
     }
+    // Lista de apps: lee apps.json de la raíz de la rama main de nextsigner/runik.
+    // Formato: [{"id": "ss", "nombre": "Sistema Solar", "url": "https://github.com/nextsigner/sistema-solar"}, ...]
+    // Se convierte a líneas "id repositorio url" (el formato que ya usaba Runik
+    // con apps.txt), así el resto del código sigue igual. Si apps.json falla,
+    // se usa el apps.txt de antes como respaldo.
+    property string urlAppsJson: 'https://raw.githubusercontent.com/nextsigner/runik/main/apps.json'
+    property string urlAppsTxt: 'https://raw.githubusercontent.com/nextsigner/nextsigner.github.io/main/runik/apps.txt'
     function getAppsList(){
         let d = new Date(Date.now())
-        var targetUrl='https://raw.githubusercontent.com/nextsigner/nextsigner.github.io/main/runik/apps.txt?r='+d.getTime()
-
         statusText.text = "Cargando...";
-
-        // Llamada a la función JS
-        fetchAppsList(targetUrl, function(success, data) {
+        fetchAppsList(app.urlAppsJson+'?r='+d.getTime(), function(success, data) {
+            let lineas=[]
             if (success) {
-                //textArea.text = data;
-                statusText.text = "Lista de aplicaciones descargada con éxito.";
-                statusText.text+='\n'+data
-                app.uAppsList=data.split('\n')
-                if(!app.isRunikStart && Qt.application.arguments.indexOf('-dev')<0 && tiAppId.text!=='https://github.com/nextsigner/runik-start'){
-                    console.log('Actualizando Runik-Start: ['+tiAppId.text+']')
-                    if(apps.autoLoad){
-                        btnActualizar.run()
-                    }
-                }
+                lineas=appsJsonALineas(data)
+            }
+            if (lineas.length>0) {
+                statusText.text = "Lista de aplicaciones (apps.json) descargada con éxito.";
+                statusText.text+='\n'+app.uAppsJson.map(function(a){return a.id+': '+a.nombre}).join('\n')
+                usarAppsList(lineas)
             } else {
-                statusText.text = data; // Muestra el mensaje de error
+                console.log('apps.json no disponible, se usa apps.txt')
+                fetchAppsList(app.urlAppsTxt+'?r='+d.getTime(), function(success2, data2) {
+                    if (success2) {
+                        statusText.text = "Lista de aplicaciones descargada con éxito.";
+                        statusText.text+='\n'+data2
+                        usarAppsList(data2.split('\n'))
+                    } else {
+                        statusText.text = data2; // Muestra el mensaje de error
+                    }
+                });
             }
         });
+    }
+    function appsJsonALineas(data){
+        let r=[]
+        try{
+            let j=JSON.parse(data)
+            if(!Array.isArray(j))j=j.apps||[]
+            let lista=[]
+            for(var i=0;i<j.length;i++){
+                let a=j[i]
+                if(!a || !a.id || !a.url)continue
+                let url=(''+a.url).trim()
+                if(url.endsWith('/'))url=url.slice(0, -1)
+                let m0=url.split('/')
+                let repo=m0[m0.length-1]
+                lista.push({id: ''+a.id, nombre: a.nombre?''+a.nombre:repo, url: url})
+                r.push(a.id+' '+repo+' '+url)
+            }
+            app.uAppsJson=lista
+        }catch(e){
+            console.log('Error en apps.json: '+e)
+            r=[]
+        }
+        return r
+    }
+    // Url de una app a partir de su código (id) de la lista; '' si no está.
+    function urlDeCodigo(codigo){
+        for(var i=0;i<app.uAppsList.length;i++){
+            let args=app.uAppsList[i].split(' ')
+            if(args.length>2 && args[0]===codigo && codigo!=='0')return args[2].trim()
+        }
+        return ''
+    }
+    function usarAppsList(lineas){
+        app.uAppsList=lineas
+        if(!app.isRunikStart && Qt.application.arguments.indexOf('-dev')<0 && tiAppId.text!=='https://github.com/nextsigner/runik-start'){
+            console.log('Actualizando Runik-Start: ['+tiAppId.text+']')
+            if(apps.autoLoad){
+                btnActualizar.run()
+            }
+        }
     }
 
 
