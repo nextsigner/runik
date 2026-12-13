@@ -519,19 +519,28 @@ QString UL::tomarEnlace()
         return QString();
     return r.toString();
 #else
-    // En escritorio: "runik runik://git=https://..." (una sola vez)
+    // En escritorio: "runik runik://git=https://..." o "runik https://github.com/u/app?param=git" (una sola vez)
     static bool tomado = false;
     if (tomado)
         return QString();
     const QStringList args = QCoreApplication::arguments();
     for (const QString &a : args) {
-        if (a.startsWith(QStringLiteral("runik://"), Qt::CaseInsensitive)) {
+        QString r = a;
+        if (r.startsWith(QStringLiteral("runik://"), Qt::CaseInsensitive))
+            r = r.mid(8);
+        else if (!r.startsWith(QStringLiteral("https://github.com/"), Qt::CaseInsensitive)
+                 && !r.startsWith(QStringLiteral("file://"), Qt::CaseInsensitive))
+            continue;
+        if (r.startsWith(QStringLiteral("git=https://github.com/"), Qt::CaseInsensitive)) {
             tomado = true;
-            QString r = a.mid(8);
             while (r.endsWith(QLatin1Char('/')))
                 r.chop(1);
-            if (r.startsWith(QStringLiteral("git=https://github.com/"), Qt::CaseInsensitive))
-                return r;
+            return r;
+        }
+        // Url con ?param=git, folder o window (la convierte convertirEnlace() en QML)
+        if (r.contains(QStringLiteral("param="))) {
+            tomado = true;
+            return r;
         }
     }
     return QString();

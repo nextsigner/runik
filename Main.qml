@@ -1101,8 +1101,14 @@ Window {
                     app.show()
                     app.raise()
                     app.requestActivate()
-                    statusText.text='Enlace recibido: '+enlace
-                    procParams(enlace)
+                    let pedido=convertirEnlace(enlace)
+                    if(pedido===''){
+                        statusText.text='Enlace no válido: '+enlace
+                        l('Enlace no válido:\n'+enlace+'\n\nEjemplos:\nhttps://github.com/nextsigner/movete?param=git\nfile:///sdcard/Documents/runik/movete-main?param=folder\n(param=window: en otra ventana)')
+                    }else{
+                        statusText.text='Enlace recibido: '+enlace
+                        procParams(pedido)
+                    }
                 }
             }
         }
@@ -2198,6 +2204,43 @@ Window {
     }
 
 
+    // Convierte un enlace recibido en pedidos para procParams(). Ver ENLACES.md
+    //   git=https://github.com/u/app                   -> igual
+    //   https://github.com/u/app?param=git             -> git=https://github.com/u/app
+    //   file:///sdcard/Documents/runik/app?param=folder -> folder=/sdcard/Documents/runik/app
+    //   ...?param=window                               -> lo mismo, en otra ventana ("|window")
+    // Devuelve '' si el enlace no sirve.
+    function convertirEnlace(e){
+        e=(''+e).trim()
+        if(e.indexOf('git=')===0 || e.indexOf('folder=')===0)return e
+        let q=e.indexOf('?')
+        if(q<0)return ''
+        let base=e.substring(0, q)
+        let modo=''
+        let pares=e.substring(q+1).split('#')[0].split('&')
+        for(var i=0;i<pares.length;i++){
+            let kv=pares[i].split('=')
+            if(kv[0]==='param')modo=decodeURIComponent(kv.slice(1).join('=')).trim().toLowerCase()
+        }
+        while(base.endsWith('/'))base=base.slice(0, -1)
+        let b=base.toLowerCase()
+        let esGit=b.indexOf('https://github.com/')===0 && base.split('/').length>=5
+        let esFile=b.indexOf('file://')===0
+        let carpeta=esFile?decodeURIComponent(base.substring(7)):''
+        let pedido=''
+        if(esGit && (modo==='git' || modo==='window'))pedido='git='+base
+        if(esFile && carpeta!=='' && (modo==='folder' || modo==='window'))pedido='folder='+carpeta
+        if(pedido!=='' && modo==='window')pedido+='|window'
+        return pedido
+    }
+    // Carpeta con main.qml: la indicada o, si no, la misma con "-main"
+    // (así quedan las apps descargadas de GitHub). '' si no hay main.qml.
+    function carpetaConMain(folder){
+        while(folder.length>1 && folder.endsWith('/'))folder=folder.slice(0, -1)
+        if(unikObj.fileExist(folder+'/main.qml'))return folder
+        if(unikObj.fileExist(folder+'-main/main.qml'))return folder+'-main'
+        return ''
+    }
     function procParams(param){
         if(app.isRunikStart && param.indexOf('runik-start')>=0)return
         // Pedidos separados con "|": "git=url", "folder=carpeta", "dev"
@@ -2206,11 +2249,27 @@ Window {
         for(var i1=0; i1 < m00.length; i1++){
             if(m00[i1].trim()==='dev')app.dev=true
         }
+        // "window": abrir en otra ventana (otra instancia de Runik)
+        let otraVentana=m00.map(function(x){return x.trim()}).indexOf('window')>=0
+        if(otraVentana && !(app.hayInstancias && instancias.disponible)){
+            otraVentana=false
+            statusText.text='No hay otra ventana disponible: se abre en esta.'
+        }
         for(var i0=0; i0 < m00.length; i0++){
             let arg=m00[i0]
             if(arg.indexOf('folder=')>=0){
                 let mArg=arg.split('folder=')
-                let folder=mArg[1]
+                let folder=carpetaConMain(mArg[1])
+                if(folder===''){
+                    statusText.text='No hay main.qml en '+mArg[1]
+                    l('No se encontró main.qml en la carpeta:\n'+mArg[1])
+                    return
+                }
+                if(otraVentana){
+                    let r=instancias.abrir('folder='+folder)
+                    statusText.text=r>0?'Abriendo en la ventana '+r+': '+folder:'No se pudo abrir otra ventana.'
+                    return
+                }
                 let mainPath=folder+'/main.qml'
                 unikObj.cd(folder)
                 unik.addImportPath(folder+'/modules')
@@ -2220,6 +2279,11 @@ Window {
             }
             if(arg.indexOf('git=')>=0){
                 let mArg=arg.split('git=')
+                if(otraVentana){
+                    let r=instancias.abrir('git='+mArg[1])
+                    statusText.text=r>0?'Actualizando y abriendo en la ventana '+r+': '+mArg[1]:'No se pudo abrir otra ventana.'
+                    return
+                }
                 tiAppId.text=mArg[1]
                 btnActualizar.run()
                 return

@@ -11,9 +11,24 @@ runik://git=https://github.com/nextsigner/movete
   sean http/https, por eso se usa Compartir.
 - **Tocar** el enlace desde una app o página que sí lo permita.
 
+### Urls con `?param=`
+
+| Url recibida | Qué hace |
+|---|---|
+| `https://github.com/nextsigner/movete?param=git` | Actualiza movete y la abre |
+| `file:///storage/emulated/0/Documents/runik/movete-main?param=folder` | Abre el `main.qml` de esa carpeta |
+| `https://github.com/nextsigner/movete?param=window` | Actualiza movete y la abre en otra ventana |
+| `file:///sdcard/Documents/runik/movete-main?param=window` | Abre el `main.qml` de esa carpeta en otra ventana |
+
+- Se reciben igual que los enlaces runik://: compartiendo el mensaje con Runik
+  (también sirven con `runik://` adelante).
+- Con `folder`, si la carpeta no tiene `main.qml` se prueba la misma con `-main`
+  (las apps descargadas quedan como `movete-main`). Si no hay `main.qml`, avisa.
+- Con `window`, si no hay otra ventana disponible se abre en la misma.
+
 Runik se abre (o pasa al frente), descarga la versión nueva del repositorio y abre la app.
 Si la descarga falla, muestra el cartel de actualización fallida.
-Por seguridad, desde un enlace solo se acepta `git=https://github.com/...`.
+Por seguridad, de internet solo se aceptan repositorios de `https://github.com/`.
 
 Funciona aunque Runik esté cerrado: `RunikEnlace.java` guarda el pedido y el Timer
 de `Main.qml` lo toma con `unikObj.tomarEnlace()`.

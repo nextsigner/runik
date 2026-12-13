@@ -8,6 +8,8 @@ import android.os.Bundle;
 
 // Recibe los enlaces de Runik, por ejemplo:
 //     runik://git=https://github.com/nextsigner/movete
+//     https://github.com/nextsigner/movete?param=git     (o param=window)
+//     file:///sdcard/Documents/runik/movete-main?param=folder (o param=window)
 // - Al tocar el enlace (ACTION_VIEW, esquema runik://).
 // - Al compartir un mensaje con el enlace hacia Runik (ACTION_SEND de texto),
 //   por ejemplo desde WhatsApp: mantener apretado el mensaje → Compartir → Runik.
@@ -34,8 +36,12 @@ public class RunikEnlace extends Activity
         finish();
     }
 
-    // Busca "runik://..." en el enlace o en el texto compartido y devuelve lo
-    // que sigue ("git=https://github.com/..."), o null si no sirve.
+    // Busca en el enlace o en el texto compartido un pedido para Runik:
+    //   runik://git=https://github.com/u/app        -> "git=https://github.com/u/app"
+    //   https://github.com/u/app?param=git|window    -> la url tal cual
+    //   file:///sdcard/.../app?param=folder|window   -> la url tal cual
+    // (también con "runik://" adelante). Main.qml lo convierte con
+    // convertirEnlace(). Devuelve null si no hay nada que sirva.
     static String extraer(Intent it)
     {
         if (it == null) return null;
@@ -47,20 +53,35 @@ public class RunikEnlace extends Activity
             if (cs != null) texto = cs.toString();
         }
         if (texto == null) return null;
-        int i = texto.toLowerCase().indexOf("runik://");
-        if (i < 0) return null;
-        String resto = texto.substring(i + 8);
-        // Hasta el primer espacio o salto de línea
-        int fin = 0;
-        while (fin < resto.length() && !Character.isWhitespace(resto.charAt(fin))) fin++;
-        resto = resto.substring(0, fin);
+        for (String t : texto.split("\\s+")) {
+            String r = pedido(t);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    static String pedido(String t)
+    {
         // Quitar signos de puntuación pegados al final
-        while (resto.length() > 0 && ".,;:)]}>\"'".indexOf(resto.charAt(resto.length() - 1)) >= 0)
-            resto = resto.substring(0, resto.length() - 1);
-        while (resto.endsWith("/")) resto = resto.substring(0, resto.length() - 1);
-        // Por seguridad, desde un enlace solo se aceptan repositorios de GitHub
-        if (!resto.toLowerCase().startsWith("git=https://github.com/")) return null;
-        return resto;
+        while (t.length() > 0 && ".,;:)]}>\"'".indexOf(t.charAt(t.length() - 1)) >= 0)
+            t = t.substring(0, t.length() - 1);
+        String l = t.toLowerCase();
+        int i = l.indexOf("runik://");
+        if (i >= 0) {
+            t = t.substring(i + 8);
+            l = t.toLowerCase();
+        } else if (!l.startsWith("https://github.com/") && !l.startsWith("file://")) {
+            return null;
+        }
+        if (l.startsWith("git=https://github.com/")) {
+            while (t.endsWith("/")) t = t.substring(0, t.length() - 1);
+            return t;
+        }
+        // Url con ?param=git, folder o window
+        if ((l.startsWith("https://github.com/") || l.startsWith("file://"))
+                && (l.contains("?param=") || l.contains("&param=")))
+            return t;
+        return null;
     }
 
     // Devuelve el pedido pendiente (y lo borra), o "" si no hay.
