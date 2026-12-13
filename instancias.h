@@ -3,6 +3,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QVariant>
 
 // Varias instancias de Runik a la vez (por ejemplo sistema-solar en una
 // ventana y zoolar en otra). Se expone en QML como el objeto global "instancias".
@@ -15,6 +16,8 @@
 //   instancias.abrir("folder=..." | "git=...", ranura) -> forma general
 //   instancias.estaAbierta(ranura)     -> true si esa ranura está corriendo
 //   instancias.cerrar(ranura)          -> cierra esa ranura
+//   instancias.pantallas()             -> [{id, nombre, ancho, alto}] pantallas conectadas
+//   instancias.abrirEnPantalla(param, pantalla, ranura) -> como abrir, en esa pantalla (id)
 //
 // Las funciones abrir... devuelven el número de ranura usada (0 si falló).
 // Con ranura = 0 (por defecto) se usa la primera libre; si están todas
@@ -39,6 +42,10 @@ public:
     bool disponible() const;
 
     Q_INVOKABLE int abrir(const QString &param, int ranura = 0);
+    Q_INVOKABLE int abrirEnPantalla(const QString &param, int pantalla, int ranura = 0);
+    Q_INVOKABLE QVariantList pantallas();
+    // Escritorio: pone las ventanas de esta instancia en la pantalla pedida con -pantalla=N
+    void ubicarVentana(QObject *obj);
     Q_INVOKABLE int abrirGit(const QString &url, int ranura = 0);
     Q_INVOKABLE int abrirCarpeta(const QString &carpeta, int ranura = 0);
     Q_INVOKABLE bool estaAbierta(int ranura);
@@ -47,8 +54,9 @@ public:
 private:
     int elegirRanura();
     int pidDeRanura(int ranura);
-    void lanzar(const QString &param, int ranura);
+    void lanzar(const QString &param, int ranura, int pantalla);
     int m_numero = 1;
+    int m_pantallaInicio = -1;
 };
 
 #endif // INSTANCIAS_H

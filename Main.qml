@@ -445,12 +445,7 @@ Window {
                             l('Escribí la url o el código de una app para abrirla en otra ventana.')
                             return
                         }
-                        let r=instancias.abrir(param)
-                        if(r>0){
-                            statusText.text='Abriendo en la ventana '+r+': '+param
-                        }else{
-                            l('No se pudo abrir otra ventana de Runik.')
-                        }
+                        app.abrirOtraVentana(param)
                     }
                 }
                 BotonVerde{
@@ -946,6 +941,83 @@ Window {
         }
         app.close()
         return true
+    }
+    // Cartel: ¿en qué pantalla abrir la otra ventana?
+    Rectangle{
+        id: xElegirPantalla
+        property string param: ''
+        property var lista: []
+        visible: false
+        z: 60
+        anchors.fill: parent
+        color: Qt.rgba(0, 0, 0, 0.9)
+        function mostrar(p, l){
+            param=p
+            lista=l
+            visible=true
+            let t='Hay '+l.length+' pantallas. ¿En cuál abrir la aplicación?'
+            try{
+                if(typeof accesibilidad!=='undefined'){
+                    if(accesibilidad.talkback)accesibilidad.anunciar(t)
+                    else if(apps.noVidente)accesibilidad.decir(t)
+                }
+            }catch(e){}
+        }
+        function nombre(d, i){
+            let n=(''+d.nombre).trim()
+            if(n==='')n='Pantalla '+(i+1)
+            return (i+1)+'. '+n+(d.ancho>0?'  ('+d.ancho+' x '+d.alto+')':'')
+        }
+        MouseArea{anchors.fill: parent}
+        Rectangle{
+            width: Math.min(parent.width-app.fs*2, app.fs*26)
+            height: Math.min(parent.height-app.fs*2, colPantallas.height+app.fs*2)
+            radius: app.fs*0.5
+            color: 'black'
+            border.width: 3
+            border.color: 'white'
+            anchors.centerIn: parent
+            Flickable{
+                anchors.fill: parent
+                anchors.margins: app.fs
+                contentHeight: colPantallas.height
+                clip: true
+                Column{
+                    id: colPantallas
+                    spacing: app.fs
+                    width: parent.width
+                    Text{
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        text: '¿En qué pantalla abrir la aplicación?'
+                        font.pixelSize: app.fs*1.3
+                        font.bold: true
+                        color: 'white'
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: text
+                    }
+                    Repeater{
+                        model: xElegirPantalla.lista
+                        BotonVerde{
+                            width: colPantallas.width
+                            text: xElegirPantalla.nombre(modelData, index)
+                            font.pixelSize: app.fs
+                            onClicked: {
+                                xElegirPantalla.visible=false
+                                app.abrirEnPantalla(xElegirPantalla.param, modelData.id)
+                            }
+                        }
+                    }
+                    BotonVerde{
+                        width: colPantallas.width
+                        text: 'Cancelar'
+                        font.pixelSize: app.fs
+                        onClicked: xElegirPantalla.visible=false
+                    }
+                }
+            }
+        }
     }
     // Cartel: la actualización falló. Si hay una versión anterior con main.qml,
     // pregunta si abrirla.
@@ -2204,6 +2276,32 @@ Window {
     }
 
 
+    // Abre "git=..." o "folder=..." en otra ventana de Runik. Si hay 2 pantallas
+    // o más (por ejemplo el celular y la TV), primero pregunta en cuál.
+    function abrirOtraVentana(param){
+        let lista=[]
+        if(typeof instancias.pantallas==='function'){
+            lista=instancias.pantallas()
+        }
+        if(lista.length>=2){
+            xElegirPantalla.mostrar(param, lista)
+            return
+        }
+        abrirEnPantalla(param, -1)
+    }
+    function abrirEnPantalla(param, pantalla){
+        let r=0
+        if(pantalla>=0 && typeof instancias.abrirEnPantalla==='function'){
+            r=instancias.abrirEnPantalla(param, pantalla)
+        }else{
+            r=instancias.abrir(param)
+        }
+        if(r>0){
+            statusText.text='Abriendo en la ventana '+r+(pantalla>=0?' (pantalla '+pantalla+')':'')+': '+param
+        }else{
+            l('No se pudo abrir otra ventana de Runik.')
+        }
+    }
     // Convierte un enlace recibido en pedidos para procParams(). Ver ENLACES.md
     //   git=https://github.com/u/app                   -> igual
     //   https://github.com/u/app?param=git             -> git=https://github.com/u/app
@@ -2266,8 +2364,7 @@ Window {
                     return
                 }
                 if(otraVentana){
-                    let r=instancias.abrir('folder='+folder)
-                    statusText.text=r>0?'Abriendo en la ventana '+r+': '+folder:'No se pudo abrir otra ventana.'
+                    app.abrirOtraVentana('folder='+folder)
                     return
                 }
                 let mainPath=folder+'/main.qml'
@@ -2280,8 +2377,7 @@ Window {
             if(arg.indexOf('git=')>=0){
                 let mArg=arg.split('git=')
                 if(otraVentana){
-                    let r=instancias.abrir('git='+mArg[1])
-                    statusText.text=r>0?'Actualizando y abriendo en la ventana '+r+': '+mArg[1]:'No se pudo abrir otra ventana.'
+                    app.abrirOtraVentana('git='+mArg[1])
                     return
                 }
                 tiAppId.text=mArg[1]

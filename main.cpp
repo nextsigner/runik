@@ -93,6 +93,9 @@ int main(int argc, char *argv[])
     // Varias instancias de Runik a la vez (ranuras 2 y 3): ver INSTANCIAS.md
     Instancias instancias;
     engine.rootContext()->setContextProperty("instancias", &instancias);
+    // Escritorio: con -pantalla=N las ventanas de esta instancia van a esa pantalla
+    QObject::connect(&engine, &QQmlApplicationEngine::objectCreated, &instancias,
+                     [&instancias](QObject *obj, const QUrl &) { instancias.ubicarVentana(obj); });
 
     // Vibración, pantalla encendida, brillo y permiso de GPS: ver DISPOSITIVO.md
     Dispositivo dispositivo;

@@ -66,3 +66,20 @@ ranuras en escritorio.
 - Para sumar una ranura 4: copiar `RunikInstancia3.java` como
   `RunikInstancia4.java`, copiar su bloque `<activity>` del manifest cambiando
   `3` por `4`, y subir `maximo()` en `instancias.h`.
+
+## Elegir la pantalla (2 monitores o más)
+
+Al abrir una app en otra ventana (botón "Otra ventana" o enlaces con `?param=window`),
+Runik mira cuántas pantallas hay. Si hay 2 o más (por ejemplo el celular y la TV con
+Smart Connect / Ready For, o dos monitores en la PC), pregunta en cuál abrirla.
+
+```qml
+instancias.pantallas()                         // [{id, nombre, ancho, alto}, ...]
+instancias.abrirEnPantalla("git=https://github.com/nextsigner/movete", id)
+```
+
+- Android: `id` es el número de pantalla de Android (`RunikPantallas.java`). Si esa
+  pantalla no acepta ventanas de apps (por ejemplo una pantalla solo duplicada), la
+  ventana se abre en la normal.
+- Escritorio: `id` es la posición en la lista de pantallas de Qt; la otra instancia se
+  lanza con `-pantalla=N` y sus ventanas se centran en esa pantalla.
