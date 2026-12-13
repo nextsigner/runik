@@ -421,6 +421,7 @@ Window {
                                 unik.addImportPath(folderQml+'/modules')
                             }
                             unikObj.cd(folderQml)
+                            entregarParametros(mainFile)
                             engine.load(mainFile)
                             if(tiAppId.text!=='0' && app.isRunikStart){
                                 apps.uIdApp=tiAppId.text
@@ -935,6 +936,7 @@ Window {
         if(unikObj.folderExist(folderQml+'/modules')){
             unik.addImportPath(folderQml+'/modules')
         }
+        entregarParametros(mainFile)
         engine.load(mainFile)
         if(tiAppId.text!=='0' && app.isRunikStart && !app.abriendoAyuda){
             apps.uIdApp=tiAppId.text
@@ -2332,10 +2334,18 @@ Window {
         if(q<0)return ''
         let base=e.substring(0, q)
         let modo=''
+        let extras=''
         let pares=e.substring(q+1).split('#')[0].split('&')
         for(var i=0;i<pares.length;i++){
             let kv=pares[i].split('=')
-            if(kv[0]==='param')modo=decodeURIComponent(kv.slice(1).join('=')).trim().toLowerCase()
+            let valor=''
+            try{ valor=decodeURIComponent(kv.slice(1).join('=').replace(/\+/g, ' ')) }catch(err){ valor=kv.slice(1).join('=') }
+            if(kv[0]==='param'){
+                modo=valor.trim().toLowerCase()
+            }else if(/^[A-Za-z_][A-Za-z0-9_-]*$/.test(kv[0]) && kv[0]!=='git' && kv[0]!=='folder'){
+                // Datos para la app (ej. juego=truco, servidor=192.168.1.12:8765)
+                extras+='|'+kv[0]+'='+valor.replace(/\|/g, ' ').trim()
+            }
         }
         while(base.endsWith('/'))base=base.slice(0, -1)
         let b=base.toLowerCase()
@@ -2346,6 +2356,7 @@ Window {
         if(esGit && (modo==='git' || modo==='window'))pedido='git='+base
         if(esFile && carpeta!=='' && (modo==='folder' || modo==='window'))pedido='folder='+carpeta
         if(pedido!=='' && modo==='window')pedido+='|window'
+        if(pedido!=='')pedido+=extras
         return pedido
     }
     // Carpeta con main.qml: la indicada o, si no, la misma con "-main"
@@ -2356,6 +2367,18 @@ Window {
         if(unikObj.fileExist(folder+'-main/main.qml'))return folder+'-main'
         return ''
     }
+    // Datos para la próxima app que se abra (de un enlace o pedido). La app los lee con
+    // unik.getProperty("parametros"), por ejemplo {juego: "truco", servidor: "192.168.1.12:8765"}.
+    // Si se abre sin datos, recibe {} (así no le quedan datos viejos).
+    property var parametrosPendientes: ({})
+    function entregarParametros(mainFile){
+        // La pantalla de Runik (runik-start) no consume los datos de la app
+        if((''+mainFile).indexOf('runik-start')>=0)return
+        try{
+            if(typeof unik.setProperty==='function')unik.setProperty('parametros', app.parametrosPendientes)
+        }catch(e){ console.log('No se pudieron entregar los parámetros: '+e) }
+        app.parametrosPendientes={}
+    }
     function procParams(param){
         if(app.isRunikStart && param.indexOf('runik-start')>=0)return
         // Pedidos separados con "|": "git=url", "folder=carpeta", "dev"
@@ -2364,6 +2387,20 @@ Window {
         for(var i1=0; i1 < m00.length; i1++){
             if(m00[i1].trim()==='dev')app.dev=true
         }
+        // Datos para la app ("clave=valor" que no son git ni folder, ej. juego=truco):
+        // se le entregan en unik.getProperty("parametros") al abrirla. Ver ENLACES.md
+        let extras={}
+        let extrasTxt=''
+        for(var i2=0; i2 < m00.length; i2++){
+            let a=m00[i2].trim()
+            let k=a.indexOf('=')
+            if(k<=0)continue
+            let clave=a.substring(0, k)
+            if(clave==='git' || clave==='folder' || !/^[A-Za-z_][A-Za-z0-9_-]*$/.test(clave))continue
+            extras[clave]=a.substring(k+1)
+            extrasTxt+='|'+a
+        }
+        app.parametrosPendientes=extras
         // "window": abrir en otra ventana (otra instancia de Runik)
         let otraVentana=m00.map(function(x){return x.trim()}).indexOf('window')>=0
         if(otraVentana && !(app.hayInstancias && instancias.disponible)){
@@ -2372,7 +2409,7 @@ Window {
         }
         for(var i0=0; i0 < m00.length; i0++){
             let arg=m00[i0]
-            if(arg.indexOf('folder=')>=0){
+            if(arg.indexOf('folder=')===0){
                 let mArg=arg.split('folder=')
                 let folder=carpetaConMain(mArg[1])
                 if(folder===''){
@@ -2381,20 +2418,23 @@ Window {
                     return
                 }
                 if(otraVentana){
-                    app.abrirOtraVentana('folder='+folder)
+                    app.parametrosPendientes={}
+                    app.abrirOtraVentana('folder='+folder+extrasTxt)
                     return
                 }
                 let mainPath=folder+'/main.qml'
                 unikObj.cd(folder)
                 unik.addImportPath(folder+'/modules')
+                entregarParametros(mainPath)
                 engine.load(mainPath)
                 if(!app.isRunikStart)app.close()
                 return
             }
-            if(arg.indexOf('git=')>=0){
+            if(arg.indexOf('git=')===0){
                 let mArg=arg.split('git=')
                 if(otraVentana){
-                    app.abrirOtraVentana('git='+mArg[1])
+                    app.parametrosPendientes={}
+                    app.abrirOtraVentana('git='+mArg[1]+extrasTxt)
                     return
                 }
                 tiAppId.text=mArg[1]

@@ -33,6 +33,22 @@ Por seguridad, de internet solo se aceptan repositorios de `https://github.com/`
 Funciona aunque Runik esté cerrado: `RunikEnlace.java` guarda el pedido y el Timer
 de `Main.qml` lo toma con `unikObj.tomarEnlace()`.
 
+### Datos para la app
+
+Además de `param`, el enlace puede llevar otros datos `clave=valor`. Runik se los entrega a la
+app que abre en `unik.getProperty("parametros")` (un objeto; `{}` si se abrió sin datos):
+
+```
+https://github.com/nextsigner/juegos?param=git&juego=truco&servidor=192.168.1.12:8765&mesa=1
+runik://git=https://github.com/nextsigner/juegos|juego=truco|servidor=192.168.1.12:8765
+```
+
+```qml
+let p = unik.getProperty("parametros")   // {juego: "truco", servidor: "192.168.1.12:8765", mesa: "1"}
+```
+
+Con `param=window` los datos viajan a la otra ventana. La pantalla de Runik (runik-start) no los usa.
+
 ## Reinicio con parámetros
 
 Desde cualquier app QML (con el objeto global `unik`) o desde `Main.qml` (`unikObj`):
@@ -51,6 +67,7 @@ Al volver a iniciar, el parámetro llega igual que el de un acceso directo
 | `git=url` | Actualiza la app de ese repositorio y la abre |
 | `folder=carpeta` | Abre la app que ya está en esa carpeta |
 | `dev` | Activa el modo desarrollador (`app.dev`) |
+| `clave=valor` | Dato para la app: lo recibe en `unik.getProperty("parametros")` |
 
 Para sumar otros modos, se agregan en `procParams()`.
 
