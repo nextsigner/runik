@@ -13,4 +13,4 @@ Cada app tiene su código (`id`), su nombre y la url del repositorio:
 ```
 
 En la pantalla principal se puede escribir el código (por ejemplo `ss`) en lugar de la url.
-Si `apps.json` no se puede leer, Runik usa el `apps.txt` anterior de nextsigner.github.io.
+Si no se puede leer (por ejemplo, sin internet), Runik usa el `apps.json` que viene dentro de la APK (`qrc:/apps.json`).

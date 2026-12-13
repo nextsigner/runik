@@ -1132,12 +1132,12 @@ void UL::downloadGitHubZip(const QString &urlStr, const QString &outputFileName)
     });
 
     // Manejo de errores
-    QObject::connect(reply, &QNetworkReply::errorOccurred, [this, reply, file](QNetworkReply::NetworkError code) {
+    // Solo se informa: "finished" llega siempre después de un error y es el que
+    // cierra el archivo, libera el reply y emite downloadFinished(false).
+    // (Antes se liberaba aquí también y "finished" volvía a usar el archivo ya
+    // liberado y emitía el error dos veces: Runik se cerraba sin internet.)
+    QObject::connect(reply, &QNetworkReply::errorOccurred, [reply](QNetworkReply::NetworkError code) {
         qWarning() << "UL::downloadGitHubZip Error de red:" << reply->errorString() << "(Código:" << code << ")";
-        file->close();
-        file->deleteLater();
-        reply->deleteLater();
-        emit downloadFinished(false, "");
     });
 
     // Finalización de la descarga

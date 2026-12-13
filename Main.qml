@@ -753,8 +753,12 @@ Window {
         z: 45
         anchors.fill: parent
         color: Qt.rgba(0, 0, 0, 0.85)
+        // true mientras se espera el resultado de una descarga (evita procesar
+        // dos veces un mismo error de red)
+        property bool enCurso: false
         function iniciar(id){
             appId=id
+            enCurso=true
             recibido=0
             total=0
             descomprimiendo=false
@@ -870,6 +874,8 @@ Window {
                 }
             }
             onDownloadFinished: function(success, filePath) {
+                // Un error de red puede avisar dos veces: solo se atiende el primero
+                if(!xDescarga.enCurso)return
                 if(success && !xDescarga.descomprimiendo){
                     // Mostrar "Descomprimiendo..." antes de que se trabe la pantalla
                     xDescarga.descomprimiendo=true
@@ -877,9 +883,9 @@ Window {
                     tProcesarDescarga.start()
                     return
                 }
+                xDescarga.enCurso=false
                 xDescarga.visible=false
                 xDescarga.descomprimiendo=false
-                apps.uIdApp=unikObj.uUrl
                 xInfoDownload.appId=''
                 xInfoDownload.p=0
                 xInfoDownload.visible=false
@@ -895,55 +901,142 @@ Window {
                 if (success) {
                     console.log("¡Archivo descargado en la ruta temporal!: " + filePath);
                     let descomprimido=unikObj.uncompressZip(filePath, folder)
-                    if(descomprimido){
+                    if(descomprimido && unikObj.fileExist(mainFile)){
+                        apps.uIdApp=unikObj.uUrl
                         msg="Se ha descomprimido el arhivo!\nCarpeta: "+folder
-                        //let folderQml=folder+'/'+unikObj.cProject+'-main'
                         msg+="\nCarpeta final: "+folderQml
-
                         let files=unikObj.getFileList(folderQml, '*.*')
                         msg+='\nArchivos: '+files.toString()
-                        //let mainFile=folderQml+'/main.qml'
                         console.log('mainFile: '+mainFile)
-                        unikObj.cd(folderQml)
-                        //unikObj.mkdir(folderQml+'/modules')
-                        if(unikObj.folderExist(folderQml+'/modules')){
-                            //engine.addImportPath(folderQml+'/modules')
-                            unik.addImportPath(folderQml+'/modules')
-                        }
-                        engine.load(mainFile)
-                        if(tiAppId.text!=='0' && app.isRunikStart){
-                            apps.uIdApp=tiAppId.text
-                        }
-                        app.close()
                         console.log(msg)
                         statusText.text=msg
-
+                        cargarCarpetaApp(folderQml)
                     }else{
-                        msg="Error! No se ha descomprimido el arhivo!"
+                        msg=descomprimido?"Error! El archivo descargado no tiene main.qml.":"Error! No se ha descomprimido el arhivo!"
+                        console.log(msg)
                         statusText.text=msg
+                        xFalloDescarga.mostrar(unikObj.cProject, msg, folderQml)
                     }
                 } else {
-                    msg="Error al descargar el archivo ZIP."
-                    if(unikObj.folderExist(folderQml) && unikObj.fileExist(folderQml+'/main.qml')){
-                        if(unikObj.folderExist(folderQml+'/modules')){
-                            unik.addImportPath(folderQml+'/modules')
-                        }
-                        engine.load(mainFile)
-                        if(tiAppId.text!=='0' && app.isRunikStart){
-                            apps.uIdApp=tiAppId.text
-                        }
-                        app.close()
-                    }else{
-                        msg='No se ha podido descargar '+tiAppId.text+'\n'
-                        msg='Hay un error en la url o ha fallado la conexión de internet.\n'
-                    }
+                    msg='No se ha podido descargar '+unikObj.cProject+'.\nHay un error en la url o ha fallado la conexión de internet.'
                     console.log(msg);
                     statusText.text=msg
+                    xFalloDescarga.mostrar(unikObj.cProject, msg, folderQml)
                 }
             }
         }
 
 
+    }
+    // Abre la app de una carpeta solo si tiene main.qml (cargar una carpeta
+    // vacía o rota cierra Runik). Devuelve false si no la pudo abrir.
+    function cargarCarpetaApp(folderQml){
+        let mainFile=folderQml+'/main.qml'
+        if(!unikObj.fileExist(mainFile)){
+            console.log('No existe '+mainFile)
+            return false
+        }
+        unikObj.cd(folderQml)
+        if(unikObj.folderExist(folderQml+'/modules')){
+            unik.addImportPath(folderQml+'/modules')
+        }
+        engine.load(mainFile)
+        if(tiAppId.text!=='0' && app.isRunikStart){
+            apps.uIdApp=tiAppId.text
+        }
+        app.close()
+        return true
+    }
+    // Cartel: la actualización falló. Si hay una versión anterior con main.qml,
+    // pregunta si abrirla.
+    Rectangle{
+        id: xFalloDescarga
+        property string appId: ''
+        property string detalle: ''
+        property string carpeta: ''
+        property bool hayAnterior: false
+        visible: false
+        z: 60
+        anchors.fill: parent
+        color: Qt.rgba(0, 0, 0, 0.9)
+        function mostrar(id, det, folderQml){
+            appId=id
+            detalle=det
+            carpeta=folderQml
+            hayAnterior=unikObj.fileExist(folderQml+'/main.qml')
+            visible=true
+            let t='Falló la actualización de '+id+'. '
+                 +(hayAnterior?'Hay una versión anterior. ¿Querés abrirla?':'No hay una versión anterior para abrir.')
+            try{
+                if(typeof accesibilidad!=='undefined'){
+                    if(accesibilidad.talkback)accesibilidad.anunciar(t)
+                    else if(apps.noVidente)accesibilidad.decir(t)
+                }
+            }catch(e){}
+        }
+        MouseArea{anchors.fill: parent}
+        Rectangle{
+            width: Math.min(parent.width-app.fs*2, app.fs*26)
+            height: colFallo.height+app.fs*2
+            radius: app.fs*0.5
+            color: 'black'
+            border.width: 3
+            border.color: '#ff5252'
+            anchors.centerIn: parent
+            Column{
+                id: colFallo
+                spacing: app.fs
+                width: parent.width-app.fs*2
+                anchors.centerIn: parent
+                Text{
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    text: '⚠ Falló la actualización de '+xFalloDescarga.appId
+                    font.pixelSize: app.fs*1.4
+                    font.bold: true
+                    color: '#ff5252'
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
+                }
+                Text{
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: xFalloDescarga.detalle
+                    font.pixelSize: app.fs
+                    font.bold: true
+                    color: 'white'
+                }
+                Text{
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: xFalloDescarga.hayAnterior
+                          ?'Hay una versión anterior descargada de esta aplicación.\n¿Querés abrir la versión anterior?'
+                          :'No hay una versión anterior descargada para abrir.'
+                    font.pixelSize: app.fs
+                    font.bold: true
+                    color: 'white'
+                }
+                BotonVerde{
+                    visible: xFalloDescarga.hayAnterior
+                    text: 'Abrir versión anterior'
+                    font.pixelSize: app.fs
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    onClicked: {
+                        xFalloDescarga.visible=false
+                        if(!app.cargarCarpetaApp(xFalloDescarga.carpeta)){
+                            statusText.text='No se pudo abrir la versión anterior.'
+                        }
+                    }
+                }
+                BotonVerde{
+                    text: xFalloDescarga.hayAnterior?'No, volver':'Aceptar'
+                    font.pixelSize: app.fs
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    onClicked: xFalloDescarga.visible=false
+                }
+            }
+        }
     }
     Rectangle{
         id: xLog
@@ -2155,11 +2248,9 @@ Window {
     }
     // Lista de apps: lee apps.json de la raíz de la rama main de nextsigner/runik.
     // Formato: [{"id": "ss", "nombre": "Sistema Solar", "url": "https://github.com/nextsigner/sistema-solar"}, ...]
-    // Se convierte a líneas "id repositorio url" (el formato que ya usaba Runik
-    // con apps.txt), así el resto del código sigue igual. Si apps.json falla,
-    // se usa el apps.txt de antes como respaldo.
+    // Si no se puede leer (sin internet, error), usa el apps.json que trae la APK (qrc:/apps.json).
+    // Se convierte a líneas "id repositorio url", el formato que ya usaba Runik.
     property string urlAppsJson: 'https://raw.githubusercontent.com/nextsigner/runik/main/apps.json'
-    property string urlAppsTxt: 'https://raw.githubusercontent.com/nextsigner/nextsigner.github.io/main/runik/apps.txt'
     function getAppsList(){
         let d = new Date(Date.now())
         statusText.text = "Cargando...";
@@ -2168,22 +2259,20 @@ Window {
             if (success) {
                 lineas=appsJsonALineas(data)
             }
-            if (lineas.length>0) {
-                statusText.text = "Lista de aplicaciones (apps.json) descargada con éxito.";
-                statusText.text+='\n'+app.uAppsJson.map(function(a){return a.id+': '+a.nombre}).join('\n')
-                usarAppsList(lineas)
-            } else {
-                console.log('apps.json no disponible, se usa apps.txt')
-                fetchAppsList(app.urlAppsTxt+'?r='+d.getTime(), function(success2, data2) {
-                    if (success2) {
-                        statusText.text = "Lista de aplicaciones descargada con éxito.";
-                        statusText.text+='\n'+data2
-                        usarAppsList(data2.split('\n'))
-                    } else {
-                        statusText.text = data2; // Muestra el mensaje de error
-                    }
-                });
+            let origen='repositorio runik'
+            if (lineas.length===0) {
+                console.log('apps.json del repositorio no disponible, se usa el de la APK (qrc:/apps.json)')
+                let local=unikObj.getFile(':/apps.json')
+                if(local!=='error')lineas=appsJsonALineas(local)
+                origen='APK'
             }
+            if (lineas.length>0) {
+                statusText.text = "Lista de aplicaciones (apps.json, "+origen+") cargada.";
+                statusText.text+='\n'+app.uAppsJson.map(function(a){return a.id+': '+a.nombre}).join('\n')
+            } else {
+                statusText.text = "No se pudo leer la lista de aplicaciones (apps.json)."
+            }
+            usarAppsList(lineas)
         });
     }
     function appsJsonALineas(data){

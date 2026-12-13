@@ -2,5 +2,7 @@
     { "id": "aristoteles", "nombre": "Aristóteles", "url": "https://github.com/nextsigner/aristoteles" },
     { "id": "hegel", "nombre": "Hegel", "url": "https://github.com/nextsigner/hegel" },
     { "id": "juegos", "nombre": "Juegos", "url": "https://github.com/nextsigner/juegos" },
-    { "id": "ss", "nombre": "Sistema Solar", "url": "https://github.com/nextsigner/sistema-solar" }
+    { "id": "ss", "nombre": "Sistema Solar", "url": "https://github.com/nextsigner/sistema-solar" },
+    { "id": "Movete", "nombre": "Movete", "url": "https://github.com/nextsigner/movete" },
+    { "id": "lldm", "nombre": "La Lechuza de Minerva", "url": "https://github.com/nextsigner/la-lechuza-de-minerva" }
 ]
