@@ -105,6 +105,7 @@ transparente (`android/src/org/unikode/runik/CapaExploracion.java`):
 | Deslizar arriba / abajo | Nada (la capa no se presenta como control deslizante, así TalkBack no sugiere "deslizar para ajustar" en todos lados). `onAjustado` queda reservada. Para cambiar valores, gestos propios con dos dedos |
 | Dos dedos | Llegan a la app como siempre (la capa no toma los toques) |
 
+La capa no tiene nombre: al apoyar el dedo TalkBack no dice nada propio (antes decía "Exploración").
 Para hablar, la app sigue usando `accesibilidad.anunciar()` (con TalkBack) o `decir()`.
 Sin TalkBack la capa no existe y nada cambia.
 

@@ -45,7 +45,9 @@ public class CapaExploracion extends View
         setFocusable(true);
         setClickable(true);   // así TalkBack la enfoca al pasar el dedo
         setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        setContentDescription("Exploración");
+        // Sin nombre: TalkBack no dice nada al enfocarla (antes decía "Exploración"
+        // cada vez que se apoyaba el dedo). Lo que hay debajo lo dice la app.
+        setContentDescription(null);
     }
 
     // Muestra u oculta la capa. Se puede llamar desde cualquier hilo.
