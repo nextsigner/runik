@@ -34,6 +34,7 @@ SOURCES += \
         dispositivo.cpp \
         instancias.cpp \
         main.cpp \
+        plugins.cpp \
         qmlerrorlogger.cpp \
         row.cpp \
         servidorhttp.cpp \
@@ -71,6 +72,7 @@ HEADERS += \
     androidshare.h \
     dispositivo.h \
     instancias.h \
+    plugins.h \
     qmlclipboardadapter.h \
     qmlerrorlogger.h \
     row.h \
@@ -100,6 +102,7 @@ DISTFILES += \
     apk_release.sh \
     deploy_to_release.sh \
     APK_RELEASE.md \
+    PLUGINS.md \
     android/AndroidManifest.xml \
     android/build.gradle \
     android/src/org/unikode/runik/CapaExploracion.java \

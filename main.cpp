@@ -14,6 +14,7 @@
 #include "instancias.h"
 #include "servidorhttp.h"
 #include "dispositivo.h"
+#include "plugins.h"
 
 int main(int argc, char *argv[])
 {
@@ -100,6 +101,10 @@ int main(int argc, char *argv[])
     // Vibración, pantalla encendida, brillo y permiso de GPS: ver DISPOSITIVO.md
     Dispositivo dispositivo;
     engine.rootContext()->setContextProperty("dispositivo", &dispositivo);
+
+    // Plugins en C++ que se descargan y cargan en tiempo de ejecución: ver PLUGINS.md
+    Plugins plugins(&u);
+    engine.rootContext()->setContextProperty("plugins", &plugins);
 #ifdef Q_OS_ANDROID
     engine.addImportPath("assets:/modules");
 #else
