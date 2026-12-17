@@ -14,6 +14,7 @@ Runik agrega el objeto global `dispositivo` y mete en el APK el módulo
 | `dispositivo.pedirUbicacion()` | Pide el permiso de ubicación precisa (GPS). |
 | `dispositivo.ubicacion` | `0` sin pedir, `1` permitida, `2` negada. |
 | `dispositivo.limitarFps(60)` | Pide a Android que la pantalla vaya a 60 Hz: la app queda en 60 cuadros por segundo, más parejos (en celulares de 90/120 Hz). `0` = sin límite. |
+| `dispositivo.orientacion("vertical")` | Deja la pantalla fija aunque se gire el celular: `"vertical"`, `"horizontal"` o `"libre"` (como siempre). |
 | `dispositivo.fpsLimite` | El último límite pedido (`0` = sin límite). |
 | `dispositivo.fuentesGps` | Fuentes de GPS que trae el APK (ej. `["android"]`). Vacío = Runik sin Qt Positioning. |
 

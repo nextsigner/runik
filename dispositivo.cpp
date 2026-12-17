@@ -251,3 +251,30 @@ void Dispositivo::limitarFps(int fps)
     });
 #endif
 }
+
+// Deja la pantalla fija, o la libera. Vale para esta ventana de Runik.
+void Dispositivo::orientacion(const QString &modo)
+{
+    // Constantes de android.content.pm.ActivityInfo
+    int valor = -1;                          // SCREEN_ORIENTATION_UNSPECIFIED
+    if (modo == QLatin1String("vertical"))
+        valor = 1;                           // SCREEN_ORIENTATION_PORTRAIT
+    else if (modo == QLatin1String("horizontal"))
+        valor = 0;                           // SCREEN_ORIENTATION_LANDSCAPE
+    else if (modo != QLatin1String("libre"))
+        qWarning() << "[Dispositivo] orientacion: no existe" << modo << "(se usa libre)";
+    qDebug() << "[Dispositivo] orientacion" << modo;
+#ifdef Q_OS_ANDROID
+    QNativeInterface::QAndroidApplication::runOnAndroidMainThread([valor]() {
+        QJniEnvironment env;
+        QJniObject actividad = QNativeInterface::QAndroidApplication::context();
+        if (!actividad.isValid() || !QNativeInterface::QAndroidApplication::isActivityContext())
+            return;
+        actividad.callMethod<void>("setRequestedOrientation", "(I)V", jint(valor));
+        if (env.checkAndClearExceptions(QJniEnvironment::OutputMode::Verbose))
+            qWarning() << "[Dispositivo] orientacion: Android no aceptó el cambio";
+    });
+#else
+    Q_UNUSED(valor)
+#endif
+}

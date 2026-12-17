@@ -16,6 +16,7 @@
 //   dispositivo.pedirUbicacion()           -> pide el permiso de ubicación (GPS)
 //   dispositivo.ubicacion                  -> 0 sin pedir, 1 permitida, 2 negada
 //   dispositivo.limitarFps(60)             -> pide a Android que la pantalla vaya a 60 Hz (0 = sin límite)
+//   dispositivo.orientacion("vertical")    -> no gira la pantalla: "vertical", "horizontal" o "libre"
 //   dispositivo.fpsLimite                  -> el último límite pedido (0 = sin límite)
 //
 // La vibración se manda como "alarma", así Android la deja pasar aunque
@@ -46,6 +47,7 @@ public:
     Q_INVOKABLE void brillo(qreal valor);
     Q_INVOKABLE void pedirUbicacion();
     Q_INVOKABLE void limitarFps(int fps);
+    Q_INVOKABLE void orientacion(const QString &modo);
 
 signals:
     void pantallaEncendidaChanged();
