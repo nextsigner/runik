@@ -3,6 +3,8 @@
 Runik puede descargar y cargar librerías hechas en C++ con Qt **mientras está funcionando**, sin
 volver a compilar la APK. El primero es
 [runik-fluidsynth-plugin](https://github.com/nextsigner/runik-fluidsynth-plugin) (sonido MIDI).
+También está [runik-audio-record-plugin](https://github.com/nextsigner/runik-audio-record-plugin)
+(graba el micrófono en un archivo WAV).
 
 ## Desde una app QML
 
