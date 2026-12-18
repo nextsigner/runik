@@ -1,26 +1,38 @@
-# APK release con nombre por fecha
+# Versión de Runik y publicación del APK
 
-`apk_release.sh` copia el APK release firmado a `/home/ns/gd/apks` como
-`runik_v<versión>.<mes>.<día>.<n>.apk`:
+## Número de versión
+`v<año − 2025>.<mes>.<día>.<n>`, por ejemplo `v1.12.18.0`:
 
-- **versión** = año − 2025 (2026 → v1, 2027 → v2)
-- **n** = número de compilación de ese día, empieza en 0
-- Ej.: el 7/12/2026, si ya existe `runik_v1.12.7.4.apk`, crea `runik_v1.12.7.5.apk`.
-  Primera compilación del 1/1/2027: `runik_v2.1.1.0.apk`.
+- **año − 2025**: 2026 → v1, 2027 → v2.
+- **n**: número de versión de ese día, empieza en 0.
 
-## Configurarlo en Qt Creator (una sola vez)
-El APK firmado lo arma `androiddeployqt` en el último paso de compilación
-("Build Android APK"), después de qmake y make, así que se copia con un paso propio:
+**Lo define Claude** con `bash cambiar_version.sh` en cada cambio de Runik que haya que compilar.
+Queda en el archivo `VERSION` y en `android/AndroidManifest.xml` (`versionName` y `versionCode`)
+y llega con `git pull`. El `versionCode` sale de la versión (v1.12.18.0 → 1121800) y siempre tiene
+que crecer: si baja, Android no deja instalar.
+
+## Publicar
+1. `git pull`
+2. Compilar en Release, con el paquete firmado, para cada arquitectura.
+3. `bash deploy_to_release.sh`: informa la versión, revisa que los APK sean de esa versión y los
+   sube a Releases. Pregunta solo si se publica también el de 32 bits y si se sigue.
+
+**Publicar las dos arquitecturas**: los equipos de 32 bits solo reciben el aviso de actualización
+si el release trae el APK `armeabi-v7a`.
+
+**Firmar cada arquitectura siempre con su misma clave.** Los APK de 64 y de 32 bits publicados en
+2026 están firmados con claves distintas. Android solo instala encima un APK con la misma firma, así
+que si cambia, esos equipos no se pueden actualizar sin desinstalar Runik.
+
+## Copia automática a /home/ns/gd/apks (opcional, en Qt Creator)
+`apk_release.sh` copia el APK firmado como `runik_<versión>_<arquitectura>.apk`:
 
 1. **Proyectos** → kit de Android → **Compilar** (configuración *Release*).
 2. En **Build Android APK**: activar **Firmar paquete** con tu keystore.
 3. **Agregar paso de compilación** → **Paso de proceso personalizado**:
-   - Comando: `/bin/sh`
+   - Comando: `/bin/bash`
    - Argumentos: `%{sourceDir}/apk_release.sh %{buildDir}`
    - Directorio de trabajo: `%{sourceDir}`
-4. Dejarlo **debajo** de *Build Android APK* (con las flechitas).
+4. Dejarlo **debajo** de *Build Android APK*.
 
-En la salida de compilación aparece `apk_release: copiado a /home/ns/gd/apks/runik_v1.12.7.5.apk`.
 En Debug (sin APK firmado) solo avisa y no corta la compilación.
-
-A mano: `sh apk_release.sh <carpeta de compilación>`.

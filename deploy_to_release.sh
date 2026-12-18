@@ -4,8 +4,11 @@
 # Pregunta si se publica también la versión de 32 bits (armeabi-v7a):
 #   - Sí: publica los dos APK (arm64-v8a y armeabi-v7a) con el mismo número de versión.
 #   - No: publica solo el de 64 bits (arm64-v8a).
+# El número de versión no se pregunta: es el del archivo VERSION, que define Claude y llega
+# con git pull (ver APK_RELEASE.md). Antes de publicar revisa que cada APK tenga esa versión
+# adentro: si no, hay que compilar de nuevo.
 # Copia cada APK a /home/ns/gd/apks como runik_<versión>_<arquitectura>.apk
-# (ej. runik_v1.12.9_arm64-v8a.apk) y después lo sube con gh.
+# (ej. runik_v1.12.18.0_arm64-v8a.apk) y después lo sube con gh.
 # Si el release de esa versión ya existe, reemplaza los APK que tengan el mismo nombre.
 #
 # Uso, desde la carpeta de runik:  bash deploy_to_release.sh
@@ -25,6 +28,24 @@ buscar_apk() {
         | sort -n | tail -n 1 | cut -d' ' -f2-
 }
 
+# true si el APK se compiló con esa versión (la busca en su AndroidManifest.xml binario,
+# donde los textos están en UTF-16 o en UTF-8 y terminan en cero)
+apk_tiene_version() {
+    local utf8 utf16
+    utf8=$(sed 's/\./\\./g' <<< "$2")
+    utf16=$(sed -E 's/([^.])/\1\\x00/g; s/\./\\.\\x00/g' <<< "$2")
+    unzip -p "$1" AndroidManifest.xml | LC_ALL=C grep -aqP "(${utf16}\\x00\\x00|${utf8}\\x00)"
+}
+
+# --- versión: la del último git pull ---
+VERSION=$(tr -d ' \r\n' < VERSION)
+if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "El archivo VERSION no tiene una versión válida: '$VERSION'"
+    exit 1
+fi
+echo "Versión de Runik (definida por Claude): $VERSION"
+echo
+
 # --- gh listo ---
 if ! command -v gh >/dev/null 2>&1; then
     echo "No está instalado gh (GitHub CLI). Instalalo y corré: gh auth login"
@@ -42,13 +63,6 @@ case "$R32" in
     *)                      ARQS="arm64-v8a" ;;
 esac
 
-# --- versión ---
-SUGERIDA="v$(( $(date +%Y) - 2025 )).$(date +%-m).$(date +%-d)"
-read -r -p "Número de versión [$SUGERIDA]: " VERSION
-VERSION="${VERSION:-$SUGERIDA}"
-VERSION="${VERSION// /}"
-case "$VERSION" in v*) ;; *) VERSION="v$VERSION" ;; esac
-
 # --- buscar y copiar los APK ---
 mkdir -p "$DESTINO"
 ARCHIVOS=()
@@ -58,6 +72,12 @@ for ARQ in $ARQS; do
     if [ -z "$APK" ]; then
         echo "No encontré ningún *release-signed.apk de $ARQ en $BUILD"
         echo "¿Compilaste en Release con 'Firmar paquete' activado para $ARQ?"
+        exit 1
+    fi
+    if ! apk_tiene_version "$APK" "$VERSION"; then
+        echo "El último APK de $ARQ no es de la versión $VERSION:"
+        echo "   $APK ($(date -r "$APK" '+%d/%m/%Y %H:%M'))"
+        echo "Compilá de nuevo para $ARQ después del git pull y volvé a correr este comando."
         exit 1
     fi
     NOMBRE="runik_${VERSION}_${ARQ}.apk"

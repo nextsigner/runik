@@ -30,6 +30,7 @@ DEFINES += QT_DISABLE_DEPRECATED_BEFORE=0x060000
 
 SOURCES += \
         accesibilidad.cpp \
+        actualizador.cpp \
         androidshare.cpp \
         dispositivo.cpp \
         instancias.cpp \
@@ -69,6 +70,7 @@ else: unix:!android: target.path = /opt/$${TARGET}/bin
 
 HEADERS += \
     accesibilidad.h \
+    actualizador.h \
     androidshare.h \
     dispositivo.h \
     instancias.h \
@@ -100,13 +102,16 @@ SOURCES += $$PWD/quazip/*.c
 
 DISTFILES += \
     apk_release.sh \
+    cambiar_version.sh \
     deploy_to_release.sh \
+    VERSION \
     APK_RELEASE.md \
     PLUGINS.md \
     android/AndroidManifest.xml \
     android/build.gradle \
     android/src/org/unikode/runik/CapaExploracion.java \
     android/src/org/unikode/runik/IconosEscritorio.java \
+    android/src/org/unikode/runik/InstaladorApk.java \
     android/src/org/unikode/runik/RunikInstancia2.java \
     android/src/org/unikode/runik/RunikInstancia3.java \
     android/src/org/unikode/runik/SegundoPlano.java \

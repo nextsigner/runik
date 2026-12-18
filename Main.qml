@@ -1164,6 +1164,7 @@ Window {
         interval: 1000
         onTriggered: {
             if(!legal.terminosAceptados)return
+            if(app.revisandoVersion)return   // primero, el aviso de versión nueva
             let param = unikObj.getRunikLaunchParameter();
             if (param !== "" && param !== app.uParams) {
                 app.uParams=param
@@ -1224,7 +1225,33 @@ Window {
         }
         iniciar()
     }
+    // Una vez por día, antes de abrir nada: ¿hay una versión nueva de Runik? (ver ACTUALIZAR.md)
+    // Sin internet, o si ya se revisó hoy, sigue de largo.
+    property bool hayActualizador: typeof actualizador!=='undefined' && app.nInstancia<=1
+    property bool revisandoVersion: false
+    property string versionNueva: hayActualizador?actualizador.disponible:''
     function iniciar(){
+        if(!app.hayActualizador || app.isRunikStart){
+            iniciarRunik()
+            return
+        }
+        app.revisandoVersion=true
+        actualizador.revisarDelDia()
+    }
+    Connections{
+        target: app.hayActualizador?actualizador:null
+        function onRevisado(preguntar){
+            if(!app.revisandoVersion)return
+            if(preguntar)xVersion.visible=true
+            else app.seguirInicio()
+        }
+    }
+    function seguirInicio(){
+        if(!app.revisandoVersion)return
+        app.revisandoVersion=false
+        iniciarRunik()
+    }
+    function iniciarRunik(){
         //let version=1
         let nVersionRunikStart=app.version
         let versionFp=unikObj.getPath(3)+'/runik/runik-start/version'
@@ -1491,12 +1518,14 @@ Window {
             spacing: app.fs*0.5
             anchors.centerIn: parent
             Repeater{
-                model: ['Historial', 'Ajustes', '¿Cómo se usa?', '¿Cómo usar Runik?', 'Compartir Runik', 'Acerca de', 'Contacto', 'Términos y condiciones']
+                // "Actualizar Runik" aparece solo si hay una versión nueva
+                model: (app.versionNueva!==''?['Actualizar Runik']:[]).concat(['Historial', 'Ajustes', '¿Cómo se usa?', '¿Cómo usar Runik?', 'Compartir Runik', 'Acerca de', 'Contacto', 'Términos y condiciones'])
                 BotonVerde{
                     text: modelData
                     width: app.fs*13
                     onClicked: {
                         xMenu.visible=false
+                        if(modelData==='Actualizar Runik')xVersion.abrirDesdeMenu()
                         if(modelData==='Historial')getHistorial()
                         if(modelData==='Ajustes')xAjustes.visible=true
                         if(modelData==='¿Cómo se usa?')xComoSeUsa.visible=true
@@ -1959,7 +1988,7 @@ Window {
     PanelInfo{
         id: xAcercaDe
         titulo: 'Acerca de Runik'
-        texto: '<b>Runik</b> v'+app.version+'<br><br>'
+        texto: '<b>Runik</b> '+(typeof actualizador!=='undefined'?actualizador.version:'v'+app.version)+'<br><br>'
                +'Desarrollador: <b>Ricardo Martín Pizarro</b><br><br>'
                +'Runik fue creado con <b>Qt 6.11.0 Open Source</b> del Qt Project.<br><br>'
                +'<b>Licencias</b><br>'
@@ -2247,11 +2276,191 @@ Window {
         }
     }
 
+    // Versión nueva de Runik: pregunta, descarga e instalación (ver ACTUALIZAR.md).
+    // Se abre al iniciar (una vez por día) o desde el menú, "Actualizar Runik".
+    //  - Videntes y TalkBack: un toque elige (el doble toque de TalkBack llega como onPressAction).
+    //  - No videntes sin TalkBack: al pasar el dedo dice lo que hay y el doble toque elige.
+    Rectangle{
+        id: xVersion
+        visible: false
+        z: 55
+        color: 'black'
+        anchors.fill: parent
+        readonly property string estado: app.hayActualizador?actualizador.estado:''
+        readonly property string nueva: app.versionNueva
+        readonly property int porc: app.hayActualizador && actualizador.total>0?Math.floor(actualizador.recibido*100/actualizador.total):0
+        readonly property bool hayTalkback: typeof accesibilidad!=='undefined' && accesibilidad.talkback
+        readonly property bool explorar: apps.noVidente && !hayTalkback
+        readonly property int msDoble: 1200  // tiempo del doble toque, igual que en paula-fitness
+        property int uDicho: -2
+        readonly property string titulo: {
+            if(estado==='descargando')return 'Descargando Runik '+nueva
+            if(estado==='instalar')return 'Runik '+nueva+' ya está descargado. Tocá Instalar en el cartel de Android. Si te pide permiso para instalar aplicaciones, activalo para Runik, volvé acá y elegí Instalar. Al terminar, abrí Runik de nuevo.'
+            if(estado==='error')return 'No se pudo actualizar Runik. '+actualizador.error
+            return 'Hay una versión nueva de Runik: '+nueva+'. Tenés la '+(app.hayActualizador?actualizador.version:'')+'. ¿Querés actualizar?'
+        }
+        readonly property var opciones: {
+            if(estado==='descargando')return ['Cancelar']
+            if(estado==='instalar')return ['Instalar', 'Seguir sin actualizar']
+            if(estado==='error')return ['Reintentar', 'Seguir sin actualizar']
+            return ['Actualizar ahora', 'Ahora no', 'No volver a avisar']
+        }
+        readonly property string opcionAtras: estado==='descargando'?'Cancelar':(estado===''?'Ahora no':'Seguir sin actualizar')
+        function hablar(t){
+            if(typeof accesibilidad==='undefined')return
+            if(hayTalkback)accesibilidad.anunciar(t)
+            else if(apps.noVidente)accesibilidad.decir(t)
+        }
+        function abrirDesdeMenu(){
+            visible=true
+        }
+        function cerrar(){
+            visible=false
+            app.seguirInicio()
+        }
+        function elegir(o){
+            if(o==='Actualizar ahora' || o==='Reintentar' || o==='Instalar'){
+                actualizador.actualizar()
+                return
+            }
+            if(o==='No volver a avisar')actualizador.noAvisarMas()
+            actualizador.cancelar()
+            // Al cancelar la descarga vuelve a la pregunta
+            if(o!=='Cancelar')cerrar()
+        }
+        function decirTodo(){
+            let ayuda=hayTalkback?'':' Deslizá un dedo para escuchar las opciones y tocá dos veces para elegir.'
+            hablar(titulo+' '+(estado==='descargando'?'':'Opciones: '+opciones.join(', ')+'.'+ayuda))
+        }
+        onVisibleChanged: if(visible)tDecirVersion.restart()
+        onEstadoChanged: {
+            // La pantalla no se apaga mientras descarga
+            if(typeof dispositivo!=='undefined')dispositivo.pantallaEncendida=(estado==='descargando')
+            if(visible)tDecirVersion.restart()
+        }
+        readonly property int cuarto: Math.floor(porc/25)
+        onCuartoChanged: if(visible && estado==='descargando' && cuarto>0 && cuarto<4)hablar((cuarto*25)+' por ciento')
+        Timer{
+            id: tDecirVersion
+            interval: 700
+            onTriggered: xVersion.decirTodo()
+        }
+        MouseArea{anchors.fill: parent}   // no deja tocar lo que está detrás
+        Column{
+            id: colVersion
+            anchors.fill: parent
+            anchors.topMargin: app.fs+areaSegura.arriba
+            anchors.bottomMargin: app.fs+areaSegura.abajo
+            anchors.leftMargin: app.fs+areaSegura.izquierda
+            anchors.rightMargin: app.fs+areaSegura.derecha
+            spacing: app.fs
+            Text{
+                id: txtVersion
+                width: parent.width
+                height: parent.height*0.4
+                text: xVersion.titulo+(xVersion.estado==='descargando'?'\n'+xVersion.porc+' %':'')
+                color: 'white'
+                font.pixelSize: app.fs*2
+                fontSizeMode: Text.Fit
+                minimumPixelSize: 10
+                font.bold: true
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
+            }
+            Repeater{
+                id: repVersion
+                model: xVersion.opciones
+                Rectangle{
+                    property string nombre: modelData
+                    width: colVersion.width
+                    height: (colVersion.height*0.6-colVersion.spacing*repVersion.count)/Math.max(2, repVersion.count)
+                    color: 'black'
+                    border.width: app.fs*0.2
+                    border.color: 'white'
+                    radius: app.fs*0.5
+                    Accessible.role: Accessible.Button
+                    Accessible.name: nombre
+                    Accessible.focusable: true
+                    Accessible.onPressAction: xVersion.elegir(nombre)
+                    MouseArea{
+                        anchors.fill: parent
+                        enabled: !xVersion.explorar
+                        onClicked: xVersion.elegir(parent.nombre)
+                    }
+                    Text{
+                        anchors.fill: parent
+                        anchors.margins: app.fs*0.5
+                        text: nombre
+                        color: 'white'
+                        font.pixelSize: app.fs*2.4
+                        fontSizeMode: Text.Fit
+                        minimumPixelSize: 10
+                        font.bold: true
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        Accessible.ignored: true
+                    }
+                }
+            }
+        }
+        // Exploración con un dedo, sin TalkBack
+        MouseArea{
+            anchors.fill: parent
+            enabled: xVersion.explorar
+            visible: enabled
+            property double uToque: 0      // hora en que se soltó el toque anterior
+            property int uOpcion: -2
+            property point pInicio
+            // -1 el texto, 0 en adelante las opciones, -2 nada
+            function queHay(x, y){
+                if(txtVersion.contains(txtVersion.mapFromItem(xVersion, x, y)))return -1
+                for(let i=0;i<repVersion.count;i++){
+                    let b=repVersion.itemAt(i)
+                    if(b && b.contains(b.mapFromItem(xVersion, x, y)))return i
+                }
+                return -2
+            }
+            function decir(x, y){
+                let q=queHay(x, y)
+                if(q===xVersion.uDicho)return
+                xVersion.uDicho=q
+                if(q===-1)xVersion.hablar(txtVersion.text)
+                if(q>=0)xVersion.hablar(xVersion.opciones[q])
+            }
+            onPressed: (mouse) => {
+                let q=queHay(mouse.x, mouse.y)
+                if(q>=0 && q===uOpcion && Date.now()-uToque<=xVersion.msDoble){
+                    uToque=0
+                    uOpcion=-2
+                    xVersion.elegir(xVersion.opciones[q])
+                    return
+                }
+                pInicio=Qt.point(mouse.x, mouse.y)
+                decir(mouse.x, mouse.y)
+            }
+            onPositionChanged: (mouse) => decir(mouse.x, mouse.y)
+            onReleased: (mouse) => {
+                // si el dedo se movió, era exploración y no el primer toque
+                let quieto=Math.abs(mouse.x-pInicio.x)+Math.abs(mouse.y-pInicio.y)<app.fs*2
+                uOpcion=quieto?queHay(mouse.x, mouse.y):-2
+                uToque=Date.now()
+                xVersion.uDicho=-2
+            }
+        }
+    }
+
     Shortcut{
         sequence: 'Esc'
         onActivated: {
             // En la pregunta de accesibilidad hay que elegir Sí o No: Atrás no hace nada
             if(xNoVidente.visible)return
+            if(xVersion.visible){
+                xVersion.elegir(xVersion.opcionAtras)
+                return
+            }
             if(xCargarActualizar.visible){
                 xCargarActualizar.cerrar()
                 return

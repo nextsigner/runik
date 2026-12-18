@@ -15,6 +15,7 @@
 #include "servidorhttp.h"
 #include "dispositivo.h"
 #include "plugins.h"
+#include "actualizador.h"
 
 int main(int argc, char *argv[])
 {
@@ -105,6 +106,10 @@ int main(int argc, char *argv[])
     // Plugins en C++ que se descargan y cargan en tiempo de ejecución: ver PLUGINS.md
     Plugins plugins(&u);
     engine.rootContext()->setContextProperty("plugins", &plugins);
+
+    // Versión nueva de Runik en GitHub Releases: ver ACTUALIZAR.md
+    Actualizador actualizador;
+    engine.rootContext()->setContextProperty("actualizador", &actualizador);
 #ifdef Q_OS_ANDROID
     engine.addImportPath("assets:/modules");
 #else
