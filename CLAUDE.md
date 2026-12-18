@@ -5,4 +5,6 @@
   Ver APK_RELEASE.md.
 - Los cambios van directo a `main`.
 - Cada cambio de Runik se anota en nextsigner/runik-help (`contenido.js`, `novedades`).
+- Cada plugin o app nueva lleva un README.md que explique de qué se trata y cómo probarlo, con los
+  enlaces a https://github.com/nextsigner/runik/releases/latest y al propio repositorio.
 - Se compila con qmake (`runik.pro`).

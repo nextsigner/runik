@@ -5,7 +5,9 @@ volver a compilar la APK. El primero es
 [runik-fluidsynth-plugin](https://github.com/nextsigner/runik-fluidsynth-plugin) (sonido MIDI).
 También está [runik-audio-record-plugin](https://github.com/nextsigner/runik-audio-record-plugin)
 (graba el micrófono en un archivo WAV y mezcla varias pistas; lo usa
-[audio-mix](https://github.com/nextsigner/audio-mix)).
+[audio-mix](https://github.com/nextsigner/audio-mix)) y
+[runik-acm-plugin](https://github.com/nextsigner/runik-acm-plugin) (elige por qué salida suena cada
+audio: parlante, Bluetooth, auriculares, USB o HDMI).
 
 ## Desde una app QML
 
@@ -44,3 +46,5 @@ Si se descarga otra versión de un plugin que ya está cargado, se usa al cerrar
 - `TEMPLATE = lib`, `CONFIG += plugin`, compilado con el **mismo Qt** que Runik.
 - El `.so` de cada procesador subido en `lib/arm64-v8a/` y `lib/armeabi-v7a/`.
 - Solo puede usar módulos de Qt que ya vienen en la APK.
+- Un `README.md` que explique de qué se trata y cómo probarlo, con el enlace a
+  [Runik Releases](https://github.com/nextsigner/runik/releases/latest).
