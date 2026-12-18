@@ -185,6 +185,23 @@
             android:excludeFromRecents="true"
             android:exported="false" />
 
+        <!-- Apps que siguen funcionando con la pantalla bloqueada (dispositivo.segundoPlano,
+             ver DISPOSITIVO.md): un servicio por cada proceso de Runik -->
+        <service
+            android:name="org.unikode.runik.SegundoPlano"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="false" />
+        <service
+            android:name="org.unikode.runik.SegundoPlano$Inst2"
+            android:process=":inst2"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="false" />
+        <service
+            android:name="org.unikode.runik.SegundoPlano$Inst3"
+            android:process=":inst3"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.qtprovider"

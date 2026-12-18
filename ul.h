@@ -497,6 +497,21 @@ public:
 #endif
     }
 
+    // true si ya hay un ícono de Runik en la pantalla de inicio con ese texto en su id o en
+    // su pedido (ej. "movete"). Ver IconosEscritorio.java
+    Q_INVOKABLE bool runikDesktopShortcutExists(const QString &texto) {
+#if defined(Q_OS_ANDROID)
+        QJniObject context = QNativeInterface::QAndroidApplication::context();
+        if (!context.isValid()) return false;
+        QJniObject jTexto = QJniObject::fromString(texto);
+        return QJniObject::callStaticMethod<jboolean>("org/unikode/runik/IconosEscritorio", "existe",
+                                                      "(Landroid/content/Context;Ljava/lang/String;)Z",
+                                                      context.object(), jTexto.object());
+#else
+        Q_UNUSED(texto);
+        return false;
+#endif
+    }
 
     //--->Variables
     QString initStdString;

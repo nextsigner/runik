@@ -10,6 +10,7 @@ Runik agrega el objeto global `dispositivo` y mete en el APK el módulo
 | `dispositivo.vibrarPatron([0, 800, 300, 800])` | Patrón: espera, vibra, espera, vibra… (en ms). |
 | `dispositivo.cancelarVibracion()` | Corta la vibración. |
 | `dispositivo.pantallaEncendida = true` | La pantalla no se apaga sola mientras la app está abierta. |
+| `dispositivo.segundoPlano(true, "Movete")` | La app sigue funcionando (Timer, texto a voz, red) con la pantalla bloqueada. Ver abajo. |
 | `dispositivo.brillo(0.05)` | Brillo de la ventana, de 0 a 1. `-1` vuelve al brillo del sistema. |
 | `dispositivo.pedirUbicacion()` | Pide el permiso de ubicación precisa (GPS). |
 | `dispositivo.ubicacion` | `0` sin pedir, `1` permitida, `2` negada. |
@@ -19,6 +20,21 @@ Runik agrega el objeto global `dispositivo` y mete en el APK el módulo
 | `dispositivo.fuentesGps` | Fuentes de GPS que trae el APK (ej. `["android"]`). Vacío = Runik sin Qt Positioning. |
 
 La vibración se manda como **alarma**: Android la deja pasar con el teléfono en silencio.
+
+## Seguir con la pantalla bloqueada
+Al bloquear la pantalla, Android duerme el procesador: los `Timer` de QML se frenan y una app
+que habla se queda callada. Con `dispositivo.segundoPlano(true, "texto")` Runik arranca un
+servicio en primer plano (con una notificación que muestra el texto, si Runik tiene permiso de
+notificaciones) y no deja dormir el procesador.
+
+- Llamarlo con la app **a la vista** (por ejemplo al tocar Empezar).
+- Apagarlo con `dispositivo.segundoPlano(false)` al pausar o terminar: gasta batería.
+- Preguntar antes si existe, por las APK viejas: `typeof dispositivo.segundoPlano === "function"`.
+
+```qml
+onEnMarchaChanged: dispositivo.segundoPlano(enMarcha, "Rutina en marcha")
+Component.onDestruction: dispositivo.segundoPlano(false)
+```
 
 ## GPS
 ```qml

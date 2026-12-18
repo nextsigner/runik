@@ -12,6 +12,7 @@
 //   dispositivo.vibrarPatron([0,800,300,800]) -> espera, vibra, espera, vibra... (en ms)
 //   dispositivo.cancelarVibracion()        -> corta la vibración
 //   dispositivo.pantallaEncendida = true   -> la pantalla no se apaga sola
+//   dispositivo.segundoPlano(true, "texto") -> la app sigue andando con la pantalla bloqueada
 //   dispositivo.brillo(0.05)               -> brillo de esta ventana (0 a 1, -1 = el del sistema)
 //   dispositivo.pedirUbicacion()           -> pide el permiso de ubicación (GPS)
 //   dispositivo.ubicacion                  -> 0 sin pedir, 1 permitida, 2 negada
@@ -44,6 +45,7 @@ public:
     Q_INVOKABLE void vibrar(int ms = 500);
     Q_INVOKABLE void vibrarPatron(const QVariantList &patron);
     Q_INVOKABLE void cancelarVibracion();
+    Q_INVOKABLE void segundoPlano(bool activo, const QString &texto = QString());
     Q_INVOKABLE void brillo(qreal valor);
     Q_INVOKABLE void pedirUbicacion();
     Q_INVOKABLE void limitarFps(int fps);

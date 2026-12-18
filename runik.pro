@@ -106,8 +106,10 @@ DISTFILES += \
     android/AndroidManifest.xml \
     android/build.gradle \
     android/src/org/unikode/runik/CapaExploracion.java \
+    android/src/org/unikode/runik/IconosEscritorio.java \
     android/src/org/unikode/runik/RunikInstancia2.java \
     android/src/org/unikode/runik/RunikInstancia3.java \
+    android/src/org/unikode/runik/SegundoPlano.java \
     android/src/org/unikode/runik/Vibrador.java \
     android/res/values/libs.xml \
     android/res/xml/qtprovider_paths.xml

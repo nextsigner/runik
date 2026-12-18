@@ -160,6 +160,33 @@ void Dispositivo::setPantallaEncendida(bool v)
 #endif
 }
 
+// Con true, la app sigue funcionando (Timer, texto a voz, red) con la pantalla bloqueada:
+// servicio en primer plano + WakeLock (SegundoPlano.java). Hay que llamarlo con la app a la
+// vista, y con false cuando ya no hace falta, para no gastar batería.
+void Dispositivo::segundoPlano(bool activo, const QString &texto)
+{
+    qDebug() << "[Dispositivo] segundoPlano" << activo << texto;
+#ifdef Q_OS_ANDROID
+    QNativeInterface::QAndroidApplication::runOnAndroidMainThread([activo, texto]() {
+        QJniEnvironment env;
+        QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+        if (!ctx.isValid())
+            return;
+        if (activo) {
+            QJniObject jTexto = QJniObject::fromString(texto);
+            QJniObject::callStaticMethod<void>("org/unikode/runik/SegundoPlano", "iniciar",
+                                               "(Landroid/content/Context;Ljava/lang/String;)V",
+                                               ctx.object(), jTexto.object());
+        } else {
+            QJniObject::callStaticMethod<void>("org/unikode/runik/SegundoPlano", "detener",
+                                               "(Landroid/content/Context;)V", ctx.object());
+        }
+        if (env.checkAndClearExceptions(QJniEnvironment::OutputMode::Verbose))
+            qWarning() << "[Dispositivo] segundoPlano: falló SegundoPlano.java";
+    });
+#endif
+}
+
 void Dispositivo::brillo(qreal valor)
 {
     if (valor > 1.0)
