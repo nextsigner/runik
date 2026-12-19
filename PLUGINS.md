@@ -11,9 +11,11 @@ audio: parlante, Bluetooth, auriculares, USB o HDMI),
 [runik-conexion-plugin](https://github.com/nextsigner/runik-conexion-plugin) (datos por USB OTG,
 Bluetooth y BLE: Arduino, ESP32, ELM327, sensores),
 [runik-stream-plugin](https://github.com/nextsigner/runik-stream-plugin) (transmite la pantalla en
-vivo por RTMP, como OBS) y
+vivo por RTMP, como OBS),
 [runik-video-plugin](https://github.com/nextsigner/runik-video-plugin) (reproductor de video con mpv:
-más formatos, subtítulos, pistas, M3U8 y cámaras).
+más formatos, subtítulos, pistas, M3U8 y cámaras) y
+[runik-vision-plugin](https://github.com/nextsigner/runik-vision-plugin) (reconoce objetos con la
+cámara, sin internet: orienta a personas no videntes y vigila).
 
 ## Desde una app QML
 
