@@ -16,3 +16,26 @@ Android pide confirmar la instalación y, la primera vez, permitir que Runik ins
 Partes: `actualizador.cpp` (objeto `actualizador` en QML), `InstaladorApk.java` y `xVersion` en
 `Main.qml`. Los nombres de los APK (`..._arm64-v8a.apk`, `..._armeabi-v7a.apk`) los pone
 `deploy_to_release.sh`: si cambian, cambiar `finalApk()`.
+
+## La GUI: Main.qml de la APK o runik-start
+La pantalla de Runik puede actualizarse sin compilar otra APK. Está en dos lugares, con el mismo
+contenido y cada uno con su versión:
+
+| GUI | Versión |
+|---|---|
+| `Main.qml`, dentro de la APK | archivo `VERSION` |
+| `main.qml` de [runik-start](https://github.com/nextsigner/runik-start), en `Documents/runik/runik-start-main` | archivo `version` |
+
+Al encender, después de los términos, Runik lee la versión remota de runik-start (espera hasta 5 segundos):
+
+| Situación | Qué hace |
+|---|---|
+| La remota es más nueva que la APK y la carpeta no la tiene | Descarga runik-start y lo abre |
+| La remota es más nueva que la APK y la carpeta ya la tiene | Abre la de la carpeta, sin descargar |
+| La remota no es más nueva que la APK | Sigue con la de la APK |
+| Sin internet | Usa la más nueva entre la APK y la carpeta |
+| La descarga falla o no avanza en 20 segundos, o el `main.qml` tiene errores | La de la carpeta si sirve y es más nueva, o la de la APK |
+
+Con un ícono o un enlace se abre directo la aplicación, sin este paso. Con `-dev` se usa siempre la de la APK.
+
+Para publicar una GUI: `bash cambiar_version.sh`, `bash copiar_a_runik_start.sh` y push de los dos repositorios.

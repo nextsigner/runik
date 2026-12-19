@@ -29,7 +29,12 @@ Window {
     visible: true
     title: !isRunikStart?"Runik":"Runik!"
     color: app.cFondo
-    property int version: 1
+    // Versión de esta GUI: la de la APK (Main.qml) o la del archivo "version" (runik-start)
+    readonly property string versionGui: leerVersionGui()
+    // Modo para no videntes: guiNV reemplaza a todas las pantallas comunes
+    readonly property bool nv: apps.noVidente && !xNoVidente.visible
+    // Doble toque para no videntes: tiempo máximo entre los dos toques, igual que en paula-fitness
+    readonly property int msDobleToque: 1200
     property string uParams: ''
     property bool dev: false
     // Tamaño base de letras y componentes. Con la pantalla acostada (por
@@ -168,6 +173,65 @@ Window {
             }
         }
     }
+    // Exploración con un dedo y doble toque lento, sin TalkBack. La misma lógica que Exploracion.qml
+    // de paula-fitness (el doble clic de Qt usa el tiempo del sistema, que es muy corto).
+    //   queHay(x, y): número de lo que hay en ese punto, -1 si no hay nada
+    //   tocado(n): el dedo llegó a n. elegido(n): doble toque en n.
+    component ToqueNV: MouseArea{
+        id: tnv
+        property var queHay: function(x, y){ return -1 }
+        signal tocado(int n)
+        signal elegido(int n)
+        property int actual: -1
+        property real x0: 0
+        property real y0: 0
+        property double t0: 0
+        property double tAnterior: 0     // hora en que se soltó el primer toque
+        property real xAnterior: 0
+        property real yAnterior: 0
+        property int nAnterior: -1
+        property bool segundo: false
+        readonly property real lado: Math.min(width, height)
+        function distancia(x1, y1, x2, y2){ return Math.abs(x1-x2)+Math.abs(y1-y2) }
+        function pasar(x, y){
+            let n=queHay(x, y)
+            if(n===actual)return
+            actual=n
+            if(n>=0)tocado(n)
+        }
+        onPressed: (m) => {
+            x0=m.x; y0=m.y; t0=Date.now()
+            segundo=t0-tAnterior<=app.msDobleToque
+                    && (distancia(m.x, m.y, xAnterior, yAnterior)<lado*0.15 || queHay(m.x, m.y)===nAnterior)
+            if(segundo)return
+            actual=-1
+            pasar(m.x, m.y)
+        }
+        onPositionChanged: (m) => {
+            if(segundo){
+                if(distancia(m.x, m.y, x0, y0)<lado*0.08)return
+                segundo=false            // se movió: está explorando
+            }
+            pasar(m.x, m.y)
+        }
+        onReleased: (m) => {
+            let toque=distancia(m.x, m.y, x0, y0)<lado*0.08 && Date.now()-t0<900
+            let fueSegundo=segundo
+            let n=nAnterior
+            segundo=false
+            tAnterior=0
+            actual=-1
+            if(!toque)return
+            if(fueSegundo){
+                if(n>=0)elegido(n)
+                return
+            }
+            tAnterior=Date.now()
+            xAnterior=m.x; yAnterior=m.y
+            nAnterior=queHay(m.x, m.y)
+        }
+        onCanceled: { segundo=false; tAnterior=0; actual=-1 }
+    }
     // Ventana de información (Acerca de, Contacto)
     component PanelInfo: Rectangle{
         id: pi
@@ -241,7 +305,6 @@ Window {
         property color backgroundColor: 'black'
         property color fontColor: 'white'
         property string uIdApp: ''
-        property bool autoUpdateRunikGUI: true
         property bool autoLoad: true
         // Ajustes: tamaño del texto de la GUI (1.0 = normal)
         property real escalaTexto: 1.0
@@ -262,7 +325,7 @@ Window {
         target: qmlErrorLogger
         // (antes leía qmlErrorLogger.messages en cada aviso: copiaba todo el log cada vez)
         function onNuevoMensaje(msg){
-            if(!app.isRunikStart && !app.dev)return
+            if(!app.dev)return
             l(msg)
         }
     }
@@ -274,6 +337,7 @@ Window {
         width: parent.width-app.fs*4
         height: parent.height-app.fs*6
         anchors.centerIn: parent
+        visible: !app.nv
         MouseArea{
             id: maFondo
             anchors.fill: parent
@@ -340,28 +404,6 @@ Window {
             }
             Row{
                 spacing: app.fs
-                visible: !app.isRunikStart
-                Text{
-                    text: 'Auto actualizar Runik:'
-                    color: app.cTexto
-                    font.pixelSize: app.fs
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-                CheckBox{
-                    checked: apps.autoUpdateRunikGUI
-                    onCheckedChanged: apps.autoUpdateRunikGUI=checked
-                    anchors.verticalCenter: parent.verticalCenter
-                    Rectangle{
-                        color: 'transparent'
-                        border.width: 1
-                        border.color: app.cVerde
-                        anchors.fill: parent
-                    }
-                }
-            }
-            Row{
-                spacing: app.fs
-                visible: !app.isRunikStart
                 Text{
                     text: 'Auto cargar ultima app:'
                     color: app.cTexto
@@ -422,7 +464,7 @@ Window {
                             }
                             unikObj.cd(folderQml)
                             entregarParametros(mainFile)
-                            engine.load(mainFile)
+                            app.abrirQml(mainFile)
                             if(tiAppId.text!=='0' && app.isRunikStart){
                                 apps.uIdApp=tiAppId.text
                             }
@@ -692,7 +734,7 @@ Window {
     Rectangle{
         color: app.cFondo
         anchors.fill: xApp
-        visible: tMkIcon.running
+        visible: tMkIcon.running && !app.nv
         Column{
             spacing: app.fs
             anchors.centerIn: parent
@@ -745,7 +787,8 @@ Window {
         property real recibido: 0
         property real total: 0
         property bool descomprimiendo: false
-        visible: false
+        property bool abierto: false
+        visible: abierto && !app.nv
         z: 45
         anchors.fill: parent
         color: Qt.rgba(0, 0, 0, 0.85)
@@ -758,12 +801,12 @@ Window {
             recibido=0
             total=0
             descomprimiendo=false
-            visible=true
+            abierto=true
         }
         function progreso(r, t){
             recibido=r
             total=t>0?t:0
-            visible=true
+            abierto=true
         }
         function mb(b){
             return (b/1048576).toFixed(b<10485760?2:1)+' MB'
@@ -827,7 +870,7 @@ Window {
                         radius: parent.radius
                         color: app.cVerde
                         SequentialAnimation on x{
-                            running: bloqueVaiven.visible && xDescarga.visible
+                            running: bloqueVaiven.visible && xDescarga.abierto
                             loops: Animation.Infinite
                             NumberAnimation{from: 0; to: barraDescarga.width*0.7; duration: 900; easing.type: Easing.InOutQuad}
                             NumberAnimation{from: barraDescarga.width*0.7; to: 0; duration: 900; easing.type: Easing.InOutQuad}
@@ -851,6 +894,8 @@ Window {
             property string uUrl: ''
 
             onDownloadProgress: function(bytesReceived, bytesTotal) {
+                if(!xDescarga.enCurso)return
+                if(app.bajandoGui)tBajarGui.restart()
                 xDescarga.progreso(bytesReceived, bytesTotal)
                 let msg=""
                 if (bytesTotal > 0) {
@@ -880,11 +925,19 @@ Window {
                     return
                 }
                 xDescarga.enCurso=false
-                xDescarga.visible=false
+                xDescarga.abierto=false
                 xDescarga.descomprimiendo=false
                 xInfoDownload.appId=''
                 xInfoDownload.p=0
                 xInfoDownload.visible=false
+                if(app.bajandoGui){
+                    app.bajandoGui=false
+                    tBajarGui.stop()
+                    if(success && unikObj.uncompressZip(filePath, app.carpetaRunik()) && app.abrirGuiLocal())return
+                    console.log('No se pudo usar la versión nueva de runik-start')
+                    app.sinGuiNueva()
+                    return
+                }
                 let msg=""
                 let folder=''
                 if(Qt.platform.os==='android'){
@@ -937,7 +990,7 @@ Window {
             unik.addImportPath(folderQml+'/modules')
         }
         entregarParametros(mainFile)
-        engine.load(mainFile)
+        app.abrirQml(mainFile)
         if(tiAppId.text!=='0' && app.isRunikStart && !app.abriendoAyuda){
             apps.uIdApp=tiAppId.text
         }
@@ -950,21 +1003,18 @@ Window {
         id: xElegirPantalla
         property string param: ''
         property var lista: []
-        visible: false
+        property bool abierto: false
+        visible: abierto && !app.nv
         z: 60
         anchors.fill: parent
         color: Qt.rgba(0, 0, 0, 0.9)
         function mostrar(p, l){
             param=p
             lista=l
-            visible=true
+            abierto=true
             let t='Hay '+l.length+' pantallas. ¿En cuál abrir la aplicación?'
-            try{
-                if(typeof accesibilidad!=='undefined'){
-                    if(accesibilidad.talkback)accesibilidad.anunciar(t)
-                    else if(apps.noVidente)accesibilidad.decir(t)
-                }
-            }catch(e){}
+            // En el modo para no videntes habla guiNV
+            if(!app.nv && typeof accesibilidad!=='undefined' && accesibilidad.talkback)accesibilidad.anunciar(t)
         }
         function nombre(d, i){
             let n=(''+d.nombre).trim()
@@ -1007,7 +1057,7 @@ Window {
                             text: xElegirPantalla.nombre(modelData, index)
                             font.pixelSize: app.fs
                             onClicked: {
-                                xElegirPantalla.visible=false
+                                xElegirPantalla.abierto=false
                                 app.abrirEnPantalla(xElegirPantalla.param, modelData.id)
                             }
                         }
@@ -1016,7 +1066,7 @@ Window {
                         width: colPantallas.width
                         text: 'Cancelar'
                         font.pixelSize: app.fs
-                        onClicked: xElegirPantalla.visible=false
+                        onClicked: xElegirPantalla.abierto=false
                     }
                 }
             }
@@ -1030,7 +1080,8 @@ Window {
         property string detalle: ''
         property string carpeta: ''
         property bool hayAnterior: false
-        visible: false
+        property bool abierto: false
+        visible: abierto && !app.nv
         z: 60
         anchors.fill: parent
         color: Qt.rgba(0, 0, 0, 0.9)
@@ -1039,15 +1090,11 @@ Window {
             detalle=det
             carpeta=folderQml
             hayAnterior=unikObj.fileExist(folderQml+'/main.qml')
-            visible=true
+            abierto=true
             let t='Falló la actualización de '+id+'. '
                  +(hayAnterior?'Hay una versión anterior. ¿Querés abrirla?':'No hay una versión anterior para abrir.')
-            try{
-                if(typeof accesibilidad!=='undefined'){
-                    if(accesibilidad.talkback)accesibilidad.anunciar(t)
-                    else if(apps.noVidente)accesibilidad.decir(t)
-                }
-            }catch(e){}
+            // En el modo para no videntes habla guiNV
+            if(!app.nv && typeof accesibilidad!=='undefined' && accesibilidad.talkback)accesibilidad.anunciar(t)
         }
         MouseArea{anchors.fill: parent}
         Rectangle{
@@ -1098,7 +1145,7 @@ Window {
                     font.pixelSize: app.fs
                     anchors.horizontalCenter: parent.horizontalCenter
                     onClicked: {
-                        xFalloDescarga.visible=false
+                        xFalloDescarga.abierto=false
                         if(!app.cargarCarpetaApp(xFalloDescarga.carpeta)){
                             statusText.text='No se pudo abrir la versión anterior.'
                         }
@@ -1109,7 +1156,7 @@ Window {
                     font.pixelSize: app.fs
                     anchors.horizontalCenter: parent.horizontalCenter
                     onClicked: {
-                        xFalloDescarga.visible=false
+                        xFalloDescarga.abierto=false
                         app.abriendoAyuda=false
                     }
                 }
@@ -1124,9 +1171,10 @@ Window {
         width: parent.width-app.fs*4
         height: parent.height-app.fs*6
         anchors.centerIn: parent
-        visible: false
-        onVisibleChanged: {
-            if(!xLog.visible){
+        property bool abierto: false
+        visible: abierto && !app.nv
+        onAbiertoChanged: {
+            if(!xLog.abierto){
                 log.text=''
             }
         }
@@ -1143,7 +1191,7 @@ Window {
                 wrapMode: Text.WordWrap
                 font.pixelSize: app.fs*1.5
                 onTextChanged: {
-                    //if(text!=='')xLog.visible=true
+                    //if(text!=='')xLog.abierto=true
                 }
             }
         }
@@ -1154,7 +1202,7 @@ Window {
             anchors.bottomMargin: app.fs*4
             BotonVerde{
                 text: 'Cerrar'
-                onClicked: xLog.visible=false
+                onClicked: xLog.abierto=false
             }
         }
     }
@@ -1163,6 +1211,8 @@ Window {
         repeat: true
         interval: 1000
         onTriggered: {
+            if(app.delegado)return           // ya está abierta la GUI de runik-start: atiende ella
+            if(app.eligiendoGui || app.bajandoGui)return
             if(!legal.terminosAceptados)return
             if(app.revisandoVersion)return   // primero, el aviso de versión nueva
             let param = unikObj.getRunikLaunchParameter();
@@ -1220,7 +1270,7 @@ Window {
         if(!legal.terminosAceptados){
             // Primera vez: no se usa Runik hasta aceptar los términos
             xTerminos.modoAceptar=true
-            xTerminos.visible=true
+            xTerminos.abierto=true
             return
         }
         iniciar()
@@ -1252,17 +1302,6 @@ Window {
         iniciarRunik()
     }
     function iniciarRunik(){
-        //let version=1
-        let nVersionRunikStart=app.version
-        let versionFp=unikObj.getPath(3)+'/runik/runik-start/version'
-        if(unikObj.fileExist(versionFp)){
-            nVersionRunikStart=parseInt(unik.getFile(versionFp).replace(/\n/g, ''))
-        }
-        if(app.version>nVersionRunikStart){
-            tiAppId.text="0"
-            btnActualizar.run()
-            return
-        }
         if(!unikObj.fileExist(unikObj.getPath(3)+'/runik/logo.png')){
             let iconoCopiado=unikObj.cpFile(unikObj.getPath(3)+'/runik-start/logo.png', unikObj.getPath(3)+'/runik/logo.png')
         }
@@ -1319,26 +1358,150 @@ Window {
             mainPath=folder+'/main.qml'
             if(unikObj.fileExist(mainPath)){
                 unikObj.cd(folder)
-                engine.load(mainPath)
+                app.abrirQml(mainPath)
                 app.close()
                 return
             }else{
                 statusText.text="El archivo "+mainPath+' no existe!'
             }
         }
-        if(!apps.autoLoad && apps.autoUpdateRunikGUI && !app.isRunikStart && Qt.application.arguments.indexOf('-dev')<0){
-            tiAppId.text="0"
-        }else{
-            if(apps.autoLoad){
-                tiAppId.text=apps.uIdApp
-                tiAppId.focus=true
-                tiAppId.selectAll()
-            }
+        if(!app.isRunikStart && Qt.application.arguments.indexOf('-dev')<0){
+            elegirGui()
+            return
+        }
+        seguirRunik()
+    }
+    function seguirRunik(){
+        // runik-start es la pantalla de Runik, no "la última app"
+        if((''+apps.uIdApp).indexOf('runik-start')>=0 || apps.uIdApp==='0')apps.uIdApp=''
+        tiAppId.text=apps.uIdApp
+        if(apps.autoLoad && !app.nv){
+            tiAppId.focus=true
+            tiAppId.selectAll()
         }
         getAppsList()
 
         //let c='import QtQuickff'
         //let obj=Qt.createQmlObject(c, xApp, 'pruebaErrorQml-code')
+    }
+
+    // ---------- ¿Qué GUI usar: la de la APK o la de runik-start? Ver ACTUALIZAR.md ----------
+    // Las dos llevan número de versión (v1.12.19.2). Gana la más nueva. La de runik-start se
+    // descarga solo si hay una más nueva que la que ya está en la carpeta.
+    property string urlRunikStart: 'https://github.com/nextsigner/runik-start'
+    property string urlVersionStart: 'https://raw.githubusercontent.com/nextsigner/runik-start/main/version'
+    property bool eligiendoGui: false   // esperando la versión remota
+    property bool bajandoGui: false     // descargando runik-start
+    property bool delegado: false       // ya se abrió runik-start: esta ventana no hace nada más
+    Timer{
+        id: tElegirGui
+        interval: 5000
+        onTriggered: app.resolverGui('')
+    }
+    // La descarga se cortó o no avanza: se sigue con lo que hay
+    Timer{
+        id: tBajarGui
+        interval: 20000
+        onTriggered: {
+            app.bajandoGui=false
+            xDescarga.enCurso=false
+            xDescarga.abierto=false
+            app.sinGuiNueva()
+        }
+    }
+    function carpetaRunik(){
+        return (Qt.platform.os==='android'?unikObj.getPath(3):unikObj.getPath(4))+'/runik'
+    }
+    function leerVersion(archivo){
+        let v=(''+unikObj.getFile(archivo)).trim()
+        return numerosDeVersion(v)?v:''
+    }
+    function leerVersionGui(){
+        if(!app.isRunikStart)return leerVersion(':/VERSION')
+        return leerVersion(decodeURIComponent(Qt.resolvedUrl('version').toString().replace('file://', '')))
+    }
+    function versionGuiLocal(){
+        let c=carpetaRunik()+'/runik-start-main'
+        return unikObj.fileExist(c+'/main.qml')?leerVersion(c+'/version'):''
+    }
+    // "v1.12.19.2" -> [1, 12, 19, 2], o null si no es una versión
+    function numerosDeVersion(v){
+        let m=/^v(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec((''+v).trim())
+        return m?m.slice(1).map(Number):null
+    }
+    // Mayor que 0 si a es más nueva que b. Sin versión cuenta como la más vieja.
+    function compararVersiones(a, b){
+        let x=numerosDeVersion(a)||[0, 0, 0, 0]
+        let y=numerosDeVersion(b)||[0, 0, 0, 0]
+        for(let i=0;i<4;i++){
+            if(x[i]!==y[i])return x[i]-y[i]
+        }
+        return 0
+    }
+    // 'apk': seguir con esta. 'local': la de la carpeta. 'bajar': descargar runik-start.
+    // remota: '' si no hay internet.
+    function decidirGui(apk, local, remota){
+        if(compararVersiones(remota, apk)>0)return compararVersiones(local, remota)>=0?'local':'bajar'
+        if(remota!=='')return 'apk'
+        return compararVersiones(local, apk)>0?'local':'apk'
+    }
+    function elegirGui(){
+        app.eligiendoGui=true
+        tElegirGui.start()
+        fetchAppsList(app.urlVersionStart+'?r='+Date.now(), function(ok, datos){
+            app.resolverGui(ok && numerosDeVersion(datos)?datos.trim():'')
+        })
+    }
+    function resolverGui(remota){
+        if(!app.eligiendoGui)return
+        tElegirGui.stop()
+        let que=decidirGui(app.versionGui, versionGuiLocal(), remota)
+        console.log('GUI: APK '+app.versionGui+', carpeta '+versionGuiLocal()+', remota '+remota+' -> '+que)
+        if(que==='bajar'){
+            app.bajandoGui=true
+            unikObj.cProject='runik-start'
+            unikObj.uUrl=app.urlRunikStart
+            xDescarga.iniciar('la pantalla nueva de Runik')
+            app.eligiendoGui=false
+            tBajarGui.start()
+            unikObj.downloadGitHubZip(getGitHubZipUrl(app.urlRunikStart), 'runik-start_main.zip')
+            return
+        }
+        app.eligiendoGui=false
+        if(que==='local' && abrirGuiLocal())return
+        seguirRunik()
+    }
+    // No se pudo descargar o abrir la nueva: la de la carpeta si es más nueva que esta, o esta
+    function sinGuiNueva(){
+        if(compararVersiones(versionGuiLocal(), app.versionGui)>0 && abrirGuiLocal())return
+        seguirRunik()
+    }
+    function abrirGuiLocal(){
+        let carpeta=carpetaRunik()+'/runik-start-main'
+        let archivo=carpeta+'/main.qml'
+        if(!unikObj.fileExist(archivo))return false
+        // Un main.qml con errores cerraría Runik en cada inicio: antes se prueba que compile
+        let c=Qt.createComponent('file://'+archivo)
+        let sirve=c!==null && c.status===Component.Ready
+        if(!sirve)console.log('runik-start no se puede abrir: '+(c?c.errorString():''))
+        if(c)c.destroy()
+        if(!sirve)return false
+        app.delegado=true
+        unikObj.cd(carpeta)
+        abrirQml(archivo)
+        app.close()
+        return true
+    }
+    // Abre un QML y le deja libre la exploración con TalkBack, por si la app no la usa
+    property bool qmlAbierto: false
+    function abrirQml(archivo){
+        app.qmlAbierto=true
+        guiNV.pedirDedo()
+        engine.load(archivo)
+    }
+    onVisibleChanged: {
+        if(visible)app.qmlAbierto=false
+        guiNV.pedirDedo()
     }
 
     /*Component.onCompleted: {
@@ -1366,6 +1529,7 @@ Window {
     // Cabecera: menú (3 rayitas), logo y nombre arriba a la izquierda
     Row{
         id: xCabecera
+        visible: !app.nv
         spacing: app.fs*0.6
         z: 20
         anchors.left: parent.left
@@ -1417,6 +1581,7 @@ Window {
     // Botones del lateral derecho: apagar, historial y crear ícono
     Column{
         id: colDerecha
+        visible: !app.nv
         spacing: app.fs*0.6
         z: 20
         anchors.right: parent.right
@@ -1535,7 +1700,7 @@ Window {
                         if(modelData==='Compartir Runik')compartirRunik()
                         if(modelData==='Términos y condiciones'){
                             xTerminos.modoAceptar=false
-                            xTerminos.visible=true
+                            xTerminos.abierto=true
                         }
                     }
                 }
@@ -1781,6 +1946,42 @@ Window {
                         }
                     }
                 }
+                // --- Modo para no videntes
+                Rectangle{
+                    width: parent.width
+                    height: colNoVidente.height+app.fs*1.6
+                    radius: app.fs*0.4
+                    color: '#00150a'
+                    border.width: 1
+                    border.color: Qt.rgba(0, 1, 0.25, 0.45)
+                    Column{
+                        id: colNoVidente
+                        width: parent.width-app.fs*1.6
+                        spacing: app.fs*0.6
+                        anchors.centerIn: parent
+                        Text{
+                            text: 'Modo para no videntes'
+                            font.pixelSize: app.fs*1.2
+                            font.bold: true
+                            color: app.cVerde
+                        }
+                        Text{
+                            width: parent.width
+                            wrapMode: Text.WordWrap
+                            text: 'Runik habla: al pasar un dedo dice lo que hay y se elige con doble toque. Se desactiva desde Más opciones, Ajustes.'
+                            font.pixelSize: app.fs
+                            color: '#ffffff'
+                        }
+                        BotonVerde{
+                            text: 'Activar'
+                            onClicked: {
+                                xAjustes.visible=false
+                                guiNV.pagina='inicio'
+                                apps.noVidente=true
+                            }
+                        }
+                    }
+                }
                 // --- Caché de apps
                 Rectangle{
                     width: parent.width
@@ -1988,7 +2189,8 @@ Window {
     PanelInfo{
         id: xAcercaDe
         titulo: 'Acerca de Runik'
-        texto: '<b>Runik</b> '+(typeof actualizador!=='undefined'?actualizador.version:'v'+app.version)+'<br><br>'
+        texto: '<b>Runik</b> '+(typeof actualizador!=='undefined'?actualizador.version:'')+'<br>'
+               +'Pantalla (GUI): '+app.versionGui+'<br><br>'
                +'Desarrollador: <b>Ricardo Martín Pizarro</b><br><br>'
                +'Runik fue creado con <b>Qt 6.11.0 Open Source</b> del Qt Project.<br><br>'
                +'<b>Licencias</b><br>'
@@ -2059,7 +2261,15 @@ Window {
     Rectangle{
         id: xTerminos
         property bool modoAceptar: false
-        visible: false
+        function aceptar(){
+            legal.terminosAceptados=true
+            legal.fechaTerminos=Qt.formatDateTime(new Date(), 'dd/MM/yyyy hh:mm')
+            modoAceptar=false
+            abierto=false
+            iniciar()
+        }
+        property bool abierto: false
+        visible: abierto && !app.nv
         z: 40
         color: app.cFondo
         border.width: 2
@@ -2134,18 +2344,12 @@ Window {
                 BotonVerde{
                     text: 'Acepto'
                     visible: xTerminos.modoAceptar
-                    onClicked: {
-                        legal.terminosAceptados=true
-                        legal.fechaTerminos=Qt.formatDateTime(new Date(), 'dd/MM/yyyy hh:mm')
-                        xTerminos.modoAceptar=false
-                        xTerminos.visible=false
-                        iniciar()
-                    }
+                    onClicked: xTerminos.aceptar()
                 }
                 BotonVerde{
                     text: 'Cerrar'
                     visible: !xTerminos.modoAceptar
-                    onClicked: xTerminos.visible=false
+                    onClicked: xTerminos.abierto=false
                 }
             }
         }
@@ -2163,7 +2367,6 @@ Window {
         z: 50
         color: 'black'
         anchors.fill: parent
-        property var uItem: null
         readonly property bool hayTalkback: typeof accesibilidad!=='undefined' && accesibilidad.talkback
         readonly property string pregunta: '¿Activar la accesibilidad para personas no videntes en Runik?'
         readonly property string ayuda: 'Deslizá un dedo por la pantalla para escuchar las opciones y tocá dos veces sobre Sí o No para elegir.'
@@ -2176,16 +2379,8 @@ Window {
             apps.noVidente=noVidente
             legal.preguntaNoVidenteHecha=true
             xNoVidente.visible=false
-            hablar(noVidente?'Accesibilidad para personas no videntes activada.':'Accesibilidad para personas no videntes desactivada.')
+            if(!noVidente)hablar('Accesibilidad para personas no videntes desactivada.')
             app.continuarInicio()
-        }
-        function itemEn(x, y){
-            let L=[btnNoVidenteSi, btnNoVidenteNo, txtNoVidentePregunta]
-            for(let i=0;i<L.length;i++){
-                let p=L[i].mapFromItem(xNoVidente, x, y)
-                if(L[i].contains(p))return L[i]
-            }
-            return null
         }
         onVisibleChanged: if(visible)tNoVidenteAnunciar.restart()
         Timer{
@@ -2194,23 +2389,19 @@ Window {
             onTriggered: xNoVidente.hablar(xNoVidente.pregunta+' '+xNoVidente.ayuda)
         }
         // Exploración con un dedo sin TalkBack (con TalkBack los toques no llegan acá)
-        MouseArea{
-            id: maExplorarNoVidente
+        ToqueNV{
             anchors.fill: parent
-            onPressed: (mouse) => maExplorarNoVidente.explorar(mouse.x, mouse.y)
-            onPositionChanged: (mouse) => maExplorarNoVidente.explorar(mouse.x, mouse.y)
-            onReleased: xNoVidente.uItem=null
-            onDoubleClicked: (mouse) => {
-                let it=xNoVidente.itemEn(mouse.x, mouse.y)
-                if(it===btnNoVidenteSi)xNoVidente.elegir(true)
-                else if(it===btnNoVidenteNo)xNoVidente.elegir(false)
-            }
-            function explorar(x, y){
-                let it=xNoVidente.itemEn(x, y)
-                if(it && it!==xNoVidente.uItem){
-                    xNoVidente.uItem=it
-                    xNoVidente.hablar(it.Accessible.name)
+            readonly property var lista: [txtNoVidentePregunta, btnNoVidenteSi, btnNoVidenteNo]
+            queHay: function(x, y){
+                for(let i=0;i<lista.length;i++){
+                    if(lista[i].contains(lista[i].mapFromItem(xNoVidente, x, y)))return i
                 }
+                return -1
+            }
+            onTocado: (n) => xNoVidente.hablar(lista[n].Accessible.name)
+            onElegido: (n) => {
+                if(n===1)xNoVidente.elegir(true)
+                if(n===2)xNoVidente.elegir(false)
             }
         }
         Column{
@@ -2220,7 +2411,7 @@ Window {
             Text{
                 id: txtNoVidentePregunta
                 width: parent.width
-                text: xNoVidente.pregunta
+                text: xNoVidente.pregunta+'\nTocá dos veces para elegir'
                 color: 'white'
                 font.pixelSize: app.fs*1.8
                 font.bold: true
@@ -2291,8 +2482,6 @@ Window {
         readonly property int porc: app.hayActualizador && actualizador.total>0?Math.floor(actualizador.recibido*100/actualizador.total):0
         readonly property bool hayTalkback: typeof accesibilidad!=='undefined' && accesibilidad.talkback
         readonly property bool explorar: apps.noVidente && !hayTalkback
-        readonly property int msDoble: 1200  // tiempo del doble toque, igual que en paula-fitness
-        property int uDicho: -2
         readonly property string titulo: {
             if(estado==='descargando')return 'Descargando Runik '+nueva
             if(estado==='instalar')return 'Runik '+nueva+' ya está descargado. Tocá Instalar en el cartel de Android. Si te pide permiso para instalar aplicaciones, activalo para Runik, volvé acá y elegí Instalar. Al terminar, abrí Runik de nuevo.'
@@ -2406,52 +2595,532 @@ Window {
                 }
             }
         }
-        // Exploración con un dedo, sin TalkBack
-        MouseArea{
+        // Exploración con un dedo, sin TalkBack: 0 es el texto y después las opciones
+        ToqueNV{
             anchors.fill: parent
             enabled: xVersion.explorar
             visible: enabled
-            property double uToque: 0      // hora en que se soltó el toque anterior
-            property int uOpcion: -2
-            property point pInicio
-            // -1 el texto, 0 en adelante las opciones, -2 nada
-            function queHay(x, y){
-                if(txtVersion.contains(txtVersion.mapFromItem(xVersion, x, y)))return -1
+            queHay: function(x, y){
+                if(txtVersion.contains(txtVersion.mapFromItem(xVersion, x, y)))return 0
                 for(let i=0;i<repVersion.count;i++){
                     let b=repVersion.itemAt(i)
-                    if(b && b.contains(b.mapFromItem(xVersion, x, y)))return i
+                    if(b && b.contains(b.mapFromItem(xVersion, x, y)))return i+1
                 }
-                return -2
+                return -1
             }
-            function decir(x, y){
-                let q=queHay(x, y)
-                if(q===xVersion.uDicho)return
-                xVersion.uDicho=q
-                if(q===-1)xVersion.hablar(txtVersion.text)
-                if(q>=0)xVersion.hablar(xVersion.opciones[q])
-            }
-            onPressed: (mouse) => {
-                let q=queHay(mouse.x, mouse.y)
-                if(q>=0 && q===uOpcion && Date.now()-uToque<=xVersion.msDoble){
-                    uToque=0
-                    uOpcion=-2
-                    xVersion.elegir(xVersion.opciones[q])
-                    return
-                }
-                pInicio=Qt.point(mouse.x, mouse.y)
-                decir(mouse.x, mouse.y)
-            }
-            onPositionChanged: (mouse) => decir(mouse.x, mouse.y)
-            onReleased: (mouse) => {
-                // si el dedo se movió, era exploración y no el primer toque
-                let quieto=Math.abs(mouse.x-pInicio.x)+Math.abs(mouse.y-pInicio.y)<app.fs*2
-                uOpcion=quieto?queHay(mouse.x, mouse.y):-2
-                uToque=Date.now()
-                xVersion.uDicho=-2
-            }
+            onTocado: (n) => xVersion.hablar(n===0?txtVersion.text:xVersion.opciones[n-1])
+            onElegido: (n) => { if(n>0)xVersion.elegir(xVersion.opciones[n-1]) }
         }
     }
 
+    // ================== GUI PARA NO VIDENTES (apps.noVidente) ==================
+    // Reemplaza a todas las pantallas comunes. Una sola forma de usarla en todos lados:
+    //  - arriba, el título o el texto; abajo, hasta 7 opciones de lado a lado, "Volver" siempre última
+    //  - al pasar un dedo dice lo que hay debajo; doble toque (1,2 s) lo elige
+    //  - con TalkBack, Runik le pasa el dedo (accesibilidad.exploracionPropia): se usa igual
+    //  - teclado: flechas, Enter y Esc (Atrás)
+    Rectangle{
+        id: guiNV
+        readonly property bool activa: app.nv && !xVersion.visible
+        visible: activa
+        z: 61
+        color: 'black'
+        anchors.fill: parent
+        focus: activa
+        property string pagina: 'inicio'
+        property int hoja: 0              // si las opciones no entran en una pantalla
+        property int parte: 0             // en los textos largos
+        property int marcada: -1          // lo último que se dijo: 0 el texto, 1 en adelante las opciones
+        property string url: ''           // la app elegida
+        property string origen: 'apps'    // desde dónde se eligió
+        property string tituloTexto: ''
+        property var partesTexto: []
+        property bool dedoPedido: false
+        property bool yaExplico: false
+        property bool atrasUnaVez: false
+        readonly property bool hayTalkback: typeof accesibilidad!=='undefined' && accesibilidad.talkback
+
+        // Qué se muestra: primero lo que pide respuesta, si no la página elegida
+        readonly property string vista: {
+            if(app.eligiendoGui || app.revisandoVersion)return 'espera'
+            if(xDescarga.abierto)return 'descarga'
+            if(xElegirPantalla.abierto)return 'pantallas'
+            if(xFalloDescarga.abierto)return 'fallo'
+            if(xTerminos.abierto)return 'terminos'
+            if(tMkIcon.running)return 'icono'
+            if(xLog.abierto)return 'mensaje'
+            return pagina
+        }
+        onVistaChanged: {
+            hoja=0
+            parte=0
+            marcada=-1
+            if(activa)tDecirNV.restart()
+        }
+        onActivaChanged: {
+            pedirDedo()
+            marcada=-1
+            if(activa){
+                forceActiveFocus()
+                tDecirNV.restart()
+            }
+        }
+        Component.onCompleted: {
+            pedirDedo()
+            if(activa)tDecirNV.restart()
+        }
+        function pedirDedo(){
+            if(typeof accesibilidad==='undefined' || typeof accesibilidad.exploracionPropia==='undefined')return
+            // Solo se toca si cambia lo que pide esta ventana: la app que se abrió pudo pedirla para ella
+            let pedir=activa && app.visible && !app.qmlAbierto
+            if(pedir===dedoPedido)return
+            dedoPedido=pedir
+            accesibilidad.exploracionPropia=pedir
+        }
+        function hablar(t){
+            if(typeof accesibilidad==='undefined' || !app.visible || app.qmlAbierto || t==='')return
+            if(hayTalkback)accesibilidad.anunciar(t)
+            else accesibilidad.decir(t)
+        }
+
+        // ---------- Datos ----------
+        function nombreDe(u){
+            u=limpiar(u)
+            for(let i=0;i<app.uAppsJson.length;i++){
+                if(app.uAppsJson[i].url.toLowerCase()===u.toLowerCase())return app.uAppsJson[i].nombre
+            }
+            return u.substring(u.lastIndexOf('/')+1).replace(/[-_]/g, ' ')
+        }
+        function limpiar(u){
+            u=(''+u).trim()
+            while(u.endsWith('/'))u=u.slice(0, -1)
+            return u
+        }
+        // Dirección de GitHub a partir de una dirección o un código; '' si no sirve
+        function aUrl(t){
+            t=limpiar(t)
+            if(getGitHubZipUrl(t)!=='')return t
+            return t===''?'':urlDeCodigo(t)
+        }
+        function ultima(){
+            let u=''+apps.uIdApp
+            if(u.indexOf('runik-start')>=0 || u.indexOf('runik-help')>=0)return ''
+            return aUrl(u)
+        }
+        function historial(){
+            let archivo=unikObj.getPath(4)+'/historial.txt'
+            if(!unikObj.fileExist(archivo))return []
+            let r=[]
+            let lineas=unikObj.getFile(archivo).split('\n')
+            for(let i=lineas.length-1;i>=0;i--){      // lo más reciente primero
+                let u=aUrl(lineas[i])
+                if(u!=='' && u.indexOf('runik-start')<0 && r.indexOf(u)<0)r.push(u)
+            }
+            return r
+        }
+        function carpetaDe(u){
+            u=limpiar(u)
+            return app.carpetaRunik()+'/'+u.substring(u.lastIndexOf('/')+1)+'-main'
+        }
+        function partesDe(html){
+            return html.split('<br><br>').map(function(x){
+                return x.replace(/<br>/g, ' ').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim()
+            }).filter(function(x){ return x!=='' })
+        }
+
+        // ---------- Acciones ----------
+        function ir(p){
+            atrasUnaVez=false
+            if(p===pagina)decirTodo()
+            else pagina=p
+        }
+        function elegirApp(u, desde){
+            url=u
+            origen=desde
+            ir('app')
+        }
+        function abrirActualizando(u){
+            tiAppId.text=limpiar(u)
+            pagina='inicio'
+            btnActualizar.run()
+        }
+        function abrirCopia(u){
+            tiAppId.text=limpiar(u)
+            unikObj.cProject=tiAppId.text.substring(tiAppId.text.lastIndexOf('/')+1)
+            apps.uIdApp=tiAppId.text
+            hablar('Abriendo '+nombreDe(u))
+            if(!app.cargarCarpetaApp(carpetaDe(u)))hablar('No se pudo abrir')
+        }
+        function abrirTexto(titulo, html){
+            tituloTexto=titulo
+            partesTexto=partesDe(html)
+            parte=0
+            ir('texto')
+        }
+        function mostrarPartes(n, total){
+            let i=parte+n
+            if(i<0 || i>=total){
+                hablar(n>0?'Es la última parte':'Es la primera parte')
+                return
+            }
+            parte=i
+            hablar(contenido.texto)
+        }
+        function aceptarEscrito(t, deDonde){
+            let u=aUrl(t)
+            if(u===''){
+                hablar(t.trim()===''?'No hay nada '+deDonde:'Lo '+deDonde+' no es una dirección de GitHub ni un código de Runik: '+t.trim().substring(0, 80))
+                return
+            }
+            Qt.inputMethod.hide()
+            forceActiveFocus()
+            elegirApp(u, 'direccion')
+        }
+        // "Abrir la última aplicación al iniciar": da unos segundos para quedarse en Runik
+        function ofrecerUltima(){
+            if(vista==='inicio' && ultima()!=='')ir('autoabrir')
+        }
+        Timer{
+            id: tAutoAbrir
+            interval: 9000
+            running: guiNV.vista==='autoabrir' && guiNV.marcada<0 && guiNV.activa && app.visible
+            onTriggered: guiNV.abrirActualizando(guiNV.ultima())
+        }
+        function atras(){
+            if(vista==='espera' || vista==='descarga' || vista==='icono'){
+                hablar(contenido.texto)
+                return
+            }
+            if(vista==='inicio' && !atrasUnaVez){
+                atrasUnaVez=true
+                tAtrasNV.restart()
+                hablar('Para cerrar Runik, hacé Atrás otra vez')
+                return
+            }
+            let f=contenido.volver
+            if(f)f()
+        }
+        Timer{ id: tAtrasNV; interval: 3000; onTriggered: guiNV.atrasUnaVez=false }
+
+        // ---------- Pantallas: {texto, opciones: [{t: lo que se ve y se dice, f: qué hace}], volver, tVolver} ----------
+        readonly property var contenido: armar()
+        function armar(){
+            let o=[]
+            let mas=function(t, f){ o.push({t: t, f: f}) }
+            let a=function(p){ return function(){ ir(p) } }
+            if(vista==='espera')return {texto: 'Iniciando Runik. Un momento.', opciones: o}
+            if(vista==='descarga'){
+                let p=xDescarga.total>0?Math.floor(xDescarga.recibido*100/xDescarga.total)+' por ciento':''
+                return {texto: (xDescarga.descomprimiendo?'Preparando ':'Descargando ')+xDescarga.appId+'. '+(p===''?'Un momento.':p), opciones: o}
+            }
+            if(vista==='icono')return {texto: 'Creando el ícono. Un momento.', opciones: o}
+            if(vista==='pantallas'){
+                for(let i=0;i<xElegirPantalla.lista.length;i++){
+                    let d=xElegirPantalla.lista[i]
+                    mas(xElegirPantalla.nombre(d, i), function(){
+                        xElegirPantalla.abierto=false
+                        app.abrirEnPantalla(xElegirPantalla.param, d.id)
+                    })
+                }
+                return {texto: '¿En qué pantalla abrir la aplicación?', opciones: o, tVolver: 'Cancelar', volver: function(){ xElegirPantalla.abierto=false }}
+            }
+            if(vista==='fallo'){
+                if(xFalloDescarga.hayAnterior)mas('Abrir la versión anterior', function(){
+                    xFalloDescarga.abierto=false
+                    if(!app.cargarCarpetaApp(xFalloDescarga.carpeta))hablar('No se pudo abrir la versión anterior')
+                })
+                return {texto: 'Falló la descarga de '+xFalloDescarga.appId+'. Revisá la conexión a internet.'
+                               +(xFalloDescarga.hayAnterior?' Hay una versión anterior en el teléfono.':''),
+                        opciones: o, volver: function(){ xFalloDescarga.abierto=false; app.abriendoAyuda=false }}
+            }
+            if(vista==='mensaje')return {texto: log.text.trim(), opciones: o, tVolver: 'Cerrar el mensaje', volver: function(){ xLog.abierto=false }}
+            if(vista==='terminos' || vista==='texto'){
+                let t=vista==='terminos'
+                let partes=t?partesDe(app.textoTerminos).slice(1):partesTexto
+                mas('Siguiente parte', function(){ mostrarPartes(1, partes.length) })
+                mas('Parte anterior', function(){ mostrarPartes(-1, partes.length) })
+                let aceptar=t && xTerminos.modoAceptar
+                if(aceptar)mas('Acepto los términos', function(){ xTerminos.aceptar() })
+                return {texto: (parte===0?(t?'Términos y condiciones de uso de Runik. '+(aceptar?'Para usar Runik tenés que aceptarlos. ':''):tituloTexto+'. '):'')
+                               +'Parte '+(parte+1)+' de '+partes.length+'. '+(partes[parte]||''),
+                        largo: true, opciones: o,
+                        tVolver: aceptar?'No acepto, cerrar Runik':'Volver',
+                        volver: function(){ if(aceptar)Qt.quit(); else if(t)xTerminos.abierto=false; else ir('mas') }}
+            }
+            if(vista==='autoabrir'){
+                let u=ultima()
+                mas('Abrir ahora', function(){ abrirActualizando(u) })
+                return {texto: 'En unos segundos se abre '+nombreDe(u)+', la última que usaste. Para elegir otra cosa, tocá la pantalla.',
+                        opciones: o, tVolver: 'Quedarme en Runik', volver: a('inicio')}
+            }
+            if(vista==='apps'){
+                app.uAppsJson.forEach(function(x){ mas(x.nombre, function(){ elegirApp(x.url, 'apps') }) })
+                return {texto: 'Aplicaciones', opciones: o, volver: a('inicio')}
+            }
+            if(vista==='historial'){
+                let h=historial()
+                h.forEach(function(u){ mas(nombreDe(u), function(){ elegirApp(u, 'historial') }) })
+                return {texto: h.length>0?'Historial: las aplicaciones que usaste':'El historial está vacío', opciones: o, volver: a('inicio')}
+            }
+            if(vista==='app'){
+                let copia=unikObj.fileExist(carpetaDe(url)+'/main.qml')
+                let u=url
+                mas(copia?'Actualizar y abrir':'Descargar y abrir', function(){ abrirActualizando(u) })
+                if(copia){
+                    mas('Abrir sin actualizar, no usa internet', function(){ abrirCopia(u) })
+                    if(app.hayInstancias && instancias.disponible)mas('Abrir en otra ventana', function(){ app.abrirOtraVentana('folder='+carpetaDe(u)) })
+                    mas('Crear un ícono en la pantalla de inicio', function(){ tiAppId.text=limpiar(u); btnCrearIcono.clicked() })
+                    mas('Borrar la copia del teléfono', a('borrar'))
+                }
+                if(origen==='historial')mas('Quitar del historial', function(){ quitarDelHistorial(u) })
+                return {texto: nombreDe(u), opciones: o, volver: a(origen)}
+            }
+            if(vista==='borrar'){
+                let u=url
+                mas('Sí, borrar', function(){
+                    let ok=unikObj.deleteFolder(carpetaDe(u))
+                    pagina='inicio'
+                    tAvisoNV.decirDespues(ok?'Copia borrada.':'No se pudo borrar.')
+                })
+                return {texto: '¿Borrar la copia de '+nombreDe(u)+'? También se borra lo que la aplicación haya guardado en su carpeta.', opciones: o, tVolver: 'No, volver', volver: a('app')}
+            }
+            if(vista==='direccion'){
+                mas('Pegar lo que copiaste', function(){ aceptarEscrito(''+clipboard.getText(), 'copiado') })
+                mas('Escribir con el teclado', function(){ ir('escribir') })
+                return {texto: 'Abrir otra aplicación, con su dirección de GitHub o su código', opciones: o, volver: a('inicio')}
+            }
+            if(vista==='escribir'){
+                mas('Aceptar lo escrito', function(){ aceptarEscrito(entradaNV.text, 'escrito') })
+                mas('Borrar y escribir de nuevo', function(){ entradaNV.text=''; entradaNV.escribir() })
+                return {texto: 'Escribí la dirección o el código. Para terminar, Enter.', opciones: o, volver: a('direccion')}
+            }
+            if(vista==='mas'){
+                mas('Ayuda de Runik', function(){ abrirAyuda() })
+                mas('Ajustes', a('ajustes'))
+                mas('Compartir Runik', function(){ compartirRunik() })
+                mas('Contacto', a('contacto'))
+                mas('Términos y condiciones', function(){ xTerminos.modoAceptar=false; xTerminos.abierto=true })
+                mas('Acerca de Runik', function(){ abrirTexto('Acerca de Runik', xAcercaDe.texto) })
+                return {texto: 'Más opciones', opciones: o, volver: a('inicio')}
+            }
+            if(vista==='ajustes'){
+                mas('Abrir la última aplicación al iniciar: '+(apps.autoLoad?'sí':'no'), function(){
+                    apps.autoLoad=!apps.autoLoad
+                    hablar(apps.autoLoad?'Sí. Al iniciar se abre la última aplicación':'No. Al iniciar queda la pantalla de Runik')
+                })
+                mas('Ajustes de accesibilidad de Android', function(){ accesibilidad.abrirAjustes() })
+                mas('Desactivar el modo para no videntes', a('desactivar'))
+                return {texto: 'Ajustes', opciones: o, volver: a('mas')}
+            }
+            if(vista==='desactivar'){
+                mas('Sí, desactivar', function(){
+                    hablar('Modo para no videntes desactivado')
+                    pagina='inicio'
+                    apps.noVidente=false
+                })
+                return {texto: '¿Desactivar el modo para no videntes? Runik deja de hablar y cambia la pantalla.', opciones: o, tVolver: 'No, volver', volver: a('ajustes')}
+            }
+            if(vista==='contacto'){
+                mas('Escribir por WhatsApp', function(){ Qt.openUrlExternally('https://wa.me/5491138024370') })
+                mas('Escribir un email', function(){ Qt.openUrlExternally('mailto:nextsigner@gmail.com') })
+                return {texto: 'Contacto con Ricardo Martín Pizarro, el desarrollador', opciones: o, volver: a('mas')}
+            }
+            // inicio
+            if(app.versionNueva!=='')mas('Actualizar Runik, hay una versión nueva', function(){ xVersion.abrirDesdeMenu() })
+            let u=ultima()
+            if(u!=='')mas('Abrir '+nombreDe(u)+', la última que usaste', function(){ abrirActualizando(u) })
+            mas('Aplicaciones', a('apps'))
+            mas('Historial', a('historial'))
+            mas('Otra dirección', a('direccion'))
+            mas('Más opciones', a('mas'))
+            return {texto: 'Runik', opciones: o, tVolver: 'Cerrar Runik', volver: function(){ Qt.quit() }}
+        }
+        function quitarDelHistorial(u){
+            // delHistorial() compara el renglón entero, que pudo guardarse como código o con barra
+            let archivo=unikObj.getPath(4)+'/historial.txt'
+            let quedan=unikObj.getFile(archivo).split('\n').filter(function(x){ return x!=='' && aUrl(x)!==u })
+            unikObj.setFile(archivo, quedan.join('\n')+'\n')
+            pagina='inicio'
+            tAvisoNV.decirDespues('Quitada del historial.')
+        }
+        // Las opciones de esta hoja: si no entran en 7, de a 5 con una para pasar a las siguientes
+        readonly property var filas: {
+            let L=contenido.opciones
+            let fin=contenido.volver?[{t: contenido.tVolver||'Volver', f: contenido.volver}]:[]
+            if(L.length+fin.length<=7)return L.concat(fin)
+            let total=Math.ceil(L.length/5)
+            let h=hoja%total
+            let sigue={t: 'Ver más. Página '+(h+1)+' de '+total, f: function(){ hoja=(h+1)%total; marcada=-1; decirTodo() }}
+            return L.slice(h*5, h*5+5).concat([sigue], fin)
+        }
+
+        // ---------- Voz ----------
+        function decirTodo(){
+            let t=contenido.texto
+            if(filas.length>0){
+                t+='. '+(filas.length===1?'Una opción':filas.length+' opciones')+'.'
+                if(!yaExplico){
+                    t+=' Deslizá un dedo por la pantalla para escucharlas y tocá dos veces para elegir. La última, abajo de todo, es siempre para volver o cerrar.'
+                    yaExplico=true
+                }
+            }
+            hablar(tAvisoNV.antes+t)
+            tAvisoNV.antes=''
+        }
+        // Da tiempo a que termine de cambiar la pantalla (y a que arranque la voz)
+        Timer{
+            id: tDecirNV
+            interval: 350
+            onTriggered: if(guiNV.activa)guiNV.decirTodo()
+        }
+        // Un aviso que se dice junto con la pantalla siguiente
+        QtObject{
+            id: tAvisoNV
+            property string antes: ''
+            function decirDespues(t){
+                antes=t+' '
+                tDecirNV.restart()
+            }
+        }
+        // Las descargas largas no quedan en silencio
+        Timer{
+            interval: 8000
+            repeat: true
+            running: guiNV.activa && guiNV.vista==='descarga' && app.visible && !app.qmlAbierto
+            onTriggered: guiNV.hablar(guiNV.contenido.texto)
+        }
+        function tocar(n){
+            marcada=n
+            if(n===0)hablar(contenido.texto)
+            else if(filas[n-1])hablar(filas[n-1].t)
+        }
+        function elegir(n){
+            if(n===0)hablar(contenido.texto)
+            else if(n>0 && filas[n-1])filas[n-1].f()
+        }
+        function queHay(x, y){
+            if(txtNV.contains(txtNV.mapFromItem(guiNV, x, y)))return 0
+            for(let i=0;i<repNV.count;i++){
+                let b=repNV.itemAt(i)
+                if(b && b.contains(b.mapFromItem(guiNV, x, y)))return i+1
+            }
+            return -1
+        }
+        Keys.onPressed: (e) => {
+            let n=filas.length
+            if(e.key===Qt.Key_Down || e.key===Qt.Key_Right){ tocar(marcada>=n?0:marcada+1); e.accepted=true }
+            else if(e.key===Qt.Key_Up || e.key===Qt.Key_Left){ tocar(marcada<=0?n:marcada-1); e.accepted=true }
+            else if(e.key===Qt.Key_Return || e.key===Qt.Key_Enter){ elegir(marcada); e.accepted=true }
+        }
+
+        // ---------- Lo que se ve ----------
+        Column{
+            id: colNV
+            anchors.fill: parent
+            anchors.topMargin: app.fs*0.5+areaSegura.arriba
+            anchors.bottomMargin: app.fs*0.5+areaSegura.abajo
+            anchors.leftMargin: app.fs*0.5+areaSegura.izquierda
+            anchors.rightMargin: app.fs*0.5+areaSegura.derecha
+            spacing: app.fs*0.5
+            readonly property int n: repNV.count
+            readonly property real altoTexto: n===0?height:height*(guiNV.contenido.largo?0.45:(n>5?0.16:0.26))
+            Text{
+                id: txtNV
+                width: parent.width
+                height: colNV.altoTexto
+                text: guiNV.contenido.texto
+                textFormat: Text.PlainText
+                color: 'white'
+                font.pixelSize: Math.min(guiNV.width, guiNV.height)*0.09
+                fontSizeMode: Text.Fit
+                minimumPixelSize: 12
+                font.bold: true
+                wrapMode: Text.WordWrap
+                elide: Text.ElideRight
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
+            }
+            TextInput{
+                id: entradaNV
+                visible: guiNV.vista==='escribir'
+                width: parent.width
+                height: visible?implicitHeight+app.fs:0
+                color: 'white'
+                font.pixelSize: Math.min(guiNV.width, guiNV.height)*0.07
+                font.bold: true
+                clip: true
+                inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+                Accessible.role: Accessible.EditableText
+                Accessible.name: 'Dirección o código de la aplicación'
+                onVisibleChanged: if(visible)escribir(); else if(guiNV.activa)guiNV.forceActiveFocus()
+                // Por Keys y no por onAccepted: si no, el Enter sigue y elige la opción marcada
+                Keys.onReturnPressed: guiNV.aceptarEscrito(text, 'escrito')
+                Keys.onEnterPressed: guiNV.aceptarEscrito(text, 'escrito')
+                function escribir(){
+                    forceActiveFocus()
+                    Qt.inputMethod.show()
+                }
+            }
+            Repeater{
+                id: repNV
+                model: guiNV.filas.length
+                Rectangle{
+                    id: filaNV
+                    readonly property string nombre: guiNV.filas[index]?guiNV.filas[index].t:''
+                    readonly property bool esta: guiNV.marcada===index+1
+                    width: colNV.width
+                    height: Math.max(0, (colNV.height-colNV.altoTexto-entradaNV.height-colNV.spacing*(colNV.n+(entradaNV.visible?1:0)))/colNV.n)
+                    color: esta?'white':'black'
+                    border.width: Math.max(3, app.fs*0.2)
+                    border.color: 'white'
+                    radius: app.fs*0.5
+                    Accessible.role: Accessible.Button
+                    Accessible.name: nombre
+                    Accessible.focusable: true
+                    Accessible.onPressAction: guiNV.elegir(index+1)
+                    Text{
+                        anchors.fill: parent
+                        anchors.margins: app.fs*0.5
+                        text: filaNV.nombre
+                        textFormat: Text.PlainText
+                        color: filaNV.esta?'black':'white'
+                        font.pixelSize: Math.min(guiNV.width, guiNV.height)*0.08
+                        fontSizeMode: Text.Fit
+                        minimumPixelSize: 12
+                        font.bold: true
+                        wrapMode: Text.WordWrap
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        Accessible.ignored: true
+                    }
+                }
+            }
+        }
+        // Sin TalkBack
+        ToqueNV{
+            id: toqueNV
+            anchors.fill: parent
+            enabled: !guiNV.hayTalkback
+            queHay: function(x, y){ return guiNV.queHay(x, y) }
+            onTocado: (n) => guiNV.tocar(n)
+            onElegido: (n) => guiNV.elegir(n)
+        }
+        // Con TalkBack (Android): el dedo llega por la capa de Runik. Ver ACCESIBILIDAD.md
+        Connections{
+            target: typeof accesibilidad!=='undefined'?accesibilidad:null
+            enabled: guiNV.activa && app.visible && !app.qmlAbierto
+            ignoreUnknownSignals: true
+            function onExplorado(x, y, fase){
+                if(fase!==1)toqueNV.actual=-1
+                if(fase===2)return
+                let p=guiNV.mapFromGlobal(x, y)
+                toqueNV.pasar(p.x, p.y)
+            }
+            function onDobleToque(){ guiNV.elegir(guiNV.marcada) }
+        }
+    }
     Shortcut{
         sequence: 'Esc'
         onActivated: {
@@ -2461,14 +3130,18 @@ Window {
                 xVersion.elegir(xVersion.opcionAtras)
                 return
             }
+            if(app.nv){
+                guiNV.atras()
+                return
+            }
             if(xCargarActualizar.visible){
                 xCargarActualizar.cerrar()
                 return
             }
-            if(xTerminos.visible){
+            if(xTerminos.abierto){
                 // Sin aceptar los términos, atrás cierra Runik
                 if(xTerminos.modoAceptar)Qt.quit()
-                xTerminos.visible=false
+                xTerminos.abierto=false
                 return
             }
             if(xMenu.visible){
@@ -2491,8 +3164,8 @@ Window {
                 xContacto.visible=false
                 return
             }
-            if(xLog.visible){
-                xLog.visible=false
+            if(xLog.abierto){
+                xLog.abierto=false
                 return
             }
             if(xHistorial.visible){
@@ -2635,8 +3308,8 @@ Window {
                 unikObj.cd(folder)
                 unik.addImportPath(folder+'/modules')
                 entregarParametros(mainPath)
-                engine.load(mainPath)
-                if(!app.isRunikStart)app.close()
+                app.abrirQml(mainPath)
+                app.close()
                 return
             }
             if(arg.indexOf('git=')===0){
@@ -2690,7 +3363,7 @@ Window {
     }
     function l(t){
         log.text+=t+'\n'
-        xLog.visible=true
+        xLog.abierto=true
     }
     // Lista de apps: lee apps.json de la raíz de la rama main de nextsigner/runik.
     // Formato: [{"id": "ss", "nombre": "Sistema Solar", "url": "https://github.com/nextsigner/sistema-solar"}, ...]
@@ -2754,14 +3427,14 @@ Window {
     }
     function usarAppsList(lineas){
         app.uAppsList=lineas
-        if(!app.isRunikStart && Qt.application.arguments.indexOf('-dev')<0 && tiAppId.text!=='https://github.com/nextsigner/runik-start'){
-            console.log('Actualizando Runik-Start: ['+tiAppId.text+']')
-            if(apps.autoLoad){
-                btnActualizar.run()
-            }
-        }
+        // "Auto cargar última app", una sola vez al iniciar
+        if(app.autoCargada)return
+        app.autoCargada=true
+        if(!apps.autoLoad || Qt.application.arguments.indexOf('-dev')>=0 || tiAppId.text.trim()==='')return
+        if(app.nv)guiNV.ofrecerUltima()
+        else btnActualizar.run()
     }
-
+    property bool autoCargada: false
 
     function fetchAppsList(url, callback) {
         var xhr = new XMLHttpRequest();

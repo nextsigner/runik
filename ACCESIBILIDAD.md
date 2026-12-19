@@ -131,6 +131,25 @@ dos botones grandes, **SÍ** y **NO**. Funciona en modo exploración:
 | Tocar o arrastrar un dedo: TalkBack lee la pregunta o el botón (`Accessible.name`) | Tocar o arrastrar un dedo: Runik dice en voz alta lo que hay debajo (`accesibilidad.decir`) |
 | Doble toque sobre un botón: lo elige (`Accessible.onPressAction`) | Doble toque sobre un botón: lo elige |
 
+Los dos toques pueden tener hasta **1200 ms** entre uno y otro, igual que en paula-fitness (componente
+`ToqueNV` de Main.qml). No usar `onDoubleClicked`: toma el tiempo del sistema, que es muy corto.
+
 Un toque simple nunca elige. La respuesta se guarda en el `Settings` de id `apps` como
 `noVidente` (`true`/`false`) y en `legal.preguntaNoVidenteHecha` que ya se preguntó
 (no se vuelve a preguntar). Atrás/Esc no hace nada en esa pantalla: hay que elegir.
+
+## La GUI de Runik para no videntes (`guiNV`)
+Con `apps.noVidente` en `true`, Main.qml muestra otra GUI: fondo negro, el texto arriba y hasta 7 opciones
+grandes de lado a lado. "Volver" es siempre la última, abajo de todo.
+
+| Gesto | Qué hace |
+|---|---|
+| Pasar un dedo | Dice lo que hay debajo y lo resalta |
+| Doble toque (hasta 1200 ms) | Lo elige |
+| Atrás | Vuelve. En el inicio, dos veces cierra Runik |
+| Flechas y Enter | Lo mismo con teclado |
+
+Con TalkBack se usa igual, por `accesibilidad.exploracionPropia`. Cubre también los términos, las descargas, los
+errores y la elección de pantalla. Se desactiva en *Más opciones → Ajustes* y se activa en *Ajustes*.
+
+Para agregar una pantalla: un caso en `guiNV.armar()` que devuelva `{texto, opciones: [{t, f}], volver}`.
