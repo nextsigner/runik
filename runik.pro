@@ -109,6 +109,7 @@ DISTFILES += \
     PLUGINS.md \
     android/AndroidManifest.xml \
     android/build.gradle \
+    android/src/org/unikode/runik/Ble.java \
     android/src/org/unikode/runik/CapaExploracion.java \
     android/src/org/unikode/runik/IconosEscritorio.java \
     android/src/org/unikode/runik/InstaladorApk.java \
