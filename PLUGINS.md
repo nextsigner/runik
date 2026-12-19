@@ -9,9 +9,11 @@ También está [runik-audio-record-plugin](https://github.com/nextsigner/runik-a
 [runik-acm-plugin](https://github.com/nextsigner/runik-acm-plugin) (elige por qué salida suena cada
 audio: parlante, Bluetooth, auriculares, USB o HDMI),
 [runik-conexion-plugin](https://github.com/nextsigner/runik-conexion-plugin) (datos por USB OTG,
-Bluetooth y BLE: Arduino, ESP32, ELM327, sensores) y
+Bluetooth y BLE: Arduino, ESP32, ELM327, sensores),
 [runik-stream-plugin](https://github.com/nextsigner/runik-stream-plugin) (transmite la pantalla en
-vivo por RTMP, como OBS).
+vivo por RTMP, como OBS) y
+[runik-video-plugin](https://github.com/nextsigner/runik-video-plugin) (reproductor de video con mpv:
+más formatos, subtítulos, pistas, M3U8 y cámaras).
 
 ## Desde una app QML
 
@@ -52,5 +54,8 @@ Si se descarga otra versión de un plugin que ya está cargado, se usa al cerrar
 - Solo puede usar módulos de Qt que ya vienen en la APK.
 - No puede traer clases Java ni permisos: si hacen falta, van en Runik. Así están `Ble.java`, que usa
   runik-conexion-plugin, y `Captura.java`, que usa runik-stream-plugin.
+- `cargar` toma la primera librería de `lib/<abi>`: si el plugin trae otras, van en otra carpeta y las
+  abre él, desde la carpeta privada. Si se llaman como una de la APK (por ejemplo `libavcodec.so`, que
+  trae Qt Multimedia) hay que cambiarles el nombre interno. Así lo hace runik-video-plugin.
 - Un `README.md` que explique de qué se trata y cómo probarlo, con el enlace a
   [Runik Releases](https://github.com/nextsigner/runik/releases/latest).
