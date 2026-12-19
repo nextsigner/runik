@@ -2,8 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.unikode.runik"
     android:installLocation="auto"
-    android:versionCode="1121900"
-    android:versionName="v1.12.19.0">
+    android:versionCode="1121901"
+    android:versionName="v1.12.19.1">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
@@ -18,6 +18,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- Si apuntas a Android 14 o superior (API 34+), también se requiere este: -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
+    <!-- Transmitir la pantalla (runik-stream-plugin) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Permiso general de cámara -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -211,6 +216,46 @@
             android:name="org.unikode.runik.SegundoPlano$Inst3"
             android:process=":inst3"
             android:foregroundServiceType="mediaPlayback"
+            android:exported="false" />
+
+        <!-- Captura de la pantalla para runik-stream-plugin: el permiso y el servicio,
+             uno por cada proceso de Runik -->
+        <activity
+            android:name="org.unikode.runik.CapturaPermiso"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:exported="false" />
+        <service
+            android:name="org.unikode.runik.Captura"
+            android:foregroundServiceType="mediaProjection|microphone"
+            android:exported="false" />
+        <activity
+            android:name="org.unikode.runik.CapturaPermiso$Inst2"
+            android:process=":inst2"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:exported="false" />
+        <service
+            android:name="org.unikode.runik.Captura$Inst2"
+            android:process=":inst2"
+            android:foregroundServiceType="mediaProjection|microphone"
+            android:exported="false" />
+        <activity
+            android:name="org.unikode.runik.CapturaPermiso$Inst3"
+            android:process=":inst3"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:exported="false" />
+        <service
+            android:name="org.unikode.runik.Captura$Inst3"
+            android:process=":inst3"
+            android:foregroundServiceType="mediaProjection|microphone"
             android:exported="false" />
 
         <provider

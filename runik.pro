@@ -111,6 +111,8 @@ DISTFILES += \
     android/build.gradle \
     android/src/org/unikode/runik/Ble.java \
     android/src/org/unikode/runik/CapaExploracion.java \
+    android/src/org/unikode/runik/Captura.java \
+    android/src/org/unikode/runik/CapturaPermiso.java \
     android/src/org/unikode/runik/IconosEscritorio.java \
     android/src/org/unikode/runik/InstaladorApk.java \
     android/src/org/unikode/runik/RunikInstancia2.java \
