@@ -10,6 +10,7 @@
 //	GET  /grupos              grupos de la cuenta [{id, nombre}]
 //	POST /enviar              {"chat":"...@g.us", "texto":"..."} -> {"ok":true, "id":"..."}
 //	POST /encuesta            {"chat":"...", "pregunta":"...", "opciones":["a","b"], "maximo":1} -> {"ok":true, "id":"..."}
+//	                          con "ocultar":true WhatsApp no muestra quién votó cada opción (solo en grupos)
 //	POST /borrar              {"chat":"...", "id":"...", "de":"..."} borra para todos un mensaje
 //	                          (del bot, o de otro si "de" es su id y el bot es administrador del grupo)
 //	GET  /eventos?desde=N     mensajes y votos recibidos después del evento N
@@ -47,7 +48,7 @@ import (
 	waLog "go.mau.fi/whatsmeow/util/log"
 )
 
-const version = "1.3"
+const version = "1.4"
 
 type Evento struct {
 	N        int64    `json:"n"`
@@ -478,6 +479,7 @@ func rutas() *http.ServeMux {
 			Chat, Pregunta string
 			Opciones       []string
 			Maximo         int
+			Ocultar        bool
 		}
 		if leer(r, &d) != nil || d.Chat == "" || d.Pregunta == "" || len(d.Opciones) < 2 {
 			fallo(w, 400, "faltan chat, pregunta u opciones (al menos 2)")
@@ -498,7 +500,12 @@ func rutas() *http.ServeMux {
 		if d.Maximo <= 0 {
 			d.Maximo = 1
 		}
-		res, err := cli.SendMessage(contexto, jid, cli.BuildPollCreation(d.Pregunta, d.Opciones, d.Maximo))
+		msg := cli.BuildPollCreation(d.Pregunta, d.Opciones, d.Maximo)
+		if d.Ocultar {
+			// la app de WhatsApp no muestra los nombres; los votos siguen llegando con su remitente
+			msg.PollCreationMessage.HideParticipantName = &d.Ocultar
+		}
+		res, err := cli.SendMessage(contexto, jid, msg)
 		if err != nil {
 			fallo(w, 500, err.Error())
 			return
