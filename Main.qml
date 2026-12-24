@@ -933,7 +933,7 @@ Window {
                 if(app.bajandoGui){
                     app.bajandoGui=false
                     tBajarGui.stop()
-                    if(success && unikObj.uncompressZip(filePath, app.carpetaRunik()) && app.abrirGuiLocal())return
+                    if(success && unikObj.uncompressZip(filePath, app.carpetaGui()) && app.abrirGuiGuardada())return
                     console.log('No se pudo usar la versión nueva de runik-start')
                     app.sinGuiNueva()
                     return
@@ -1253,12 +1253,15 @@ Window {
         }
     }*/
     Component.onCompleted: {
-        let logoRunikStart=unikObj.getPath(3)+'/runik/runik-start-main/logo.png'
-        if(app.isRunikStart && unikObj.fileExist(logoRunikStart)){
-            iconApp.source='file://'+logoRunikStart
-        }else if(!app.isRunikStart){
-            iconApp.source='qrc:/logo.png'
+        iconApp.source=app.isRunikStart?Qt.resolvedUrl('logo.png'):'qrc:/logo.png'
+        // La APK no muestra su pantalla: busca y abre la de runik-start
+        if(usarRunikStart()){
+            elegirGui()
+            return
         }
+        arrancar()
+    }
+    function arrancar(){
         // Primera vez: antes de los términos, preguntar si activar la accesibilidad para no videntes
         if(!legal.preguntaNoVidenteHecha){
             xNoVidente.visible=true
@@ -1281,7 +1284,7 @@ Window {
     property bool revisandoVersion: false
     property string versionNueva: hayActualizador?actualizador.disponible:''
     function iniciar(){
-        if(!app.hayActualizador || app.isRunikStart){
+        if(!app.hayActualizador){
             iniciarRunik()
             return
         }
@@ -1310,6 +1313,11 @@ Window {
         let mainPath
 
         let param = unikObj.getRunikLaunchParameter();
+        if(app.isRunikStart && param.indexOf('runik-start')>=0){
+            // Un ícono o enlace a la pantalla de Runik: ya es esta
+            app.uParams=param
+            param=''
+        }
         if (param !== "") {
             app.uParams=param
             if(app.nInstancia<=1)usuario.revisar()   // sin esperar: se abre la app pedida
@@ -1365,10 +1373,6 @@ Window {
             }else{
                 statusText.text="El archivo "+mainPath+' no existe!'
             }
-        }
-        if(!app.isRunikStart && Qt.application.arguments.indexOf('-dev')<0){
-            elegirGui()
-            return
         }
         seguirRunik()
     }
@@ -1446,9 +1450,9 @@ Window {
         return true
     }
 
-    // ---------- ¿Qué GUI usar: la de la APK o la de runik-start? Ver ACTUALIZAR.md ----------
-    // Las dos llevan número de versión (v1.12.19.2). Gana la más nueva. La de runik-start se
-    // descarga solo si hay una más nueva que la que ya está en la carpeta.
+    // ---------- La pantalla de Runik es siempre la de runik-start. Ver ACTUALIZAR.md ----------
+    // La de la APK (este archivo dentro de qrc) queda tapada por xInicio mientras busca, descarga y abre
+    // la última. Solo se muestra si no se pudo descargar y no hay ninguna guardada en el equipo.
     property string urlRunikStart: 'https://github.com/nextsigner/runik-start'
     property string urlVersionStart: 'https://raw.githubusercontent.com/nextsigner/runik-start/main/version'
     property bool eligiendoGui: false   // esperando la versión remota
@@ -1470,8 +1474,22 @@ Window {
             app.sinGuiNueva()
         }
     }
+    // Con -dev o -folder (en la PC) se usa este Main.qml
+    function usarRunikStart(){
+        if(app.isRunikStart)return false
+        let args=Qt.application.arguments
+        for(let i=0;i<args.length;i++){
+            if(args[i]==='-dev' || args[i].indexOf('-folder')===0)return false
+        }
+        return true
+    }
     function carpetaRunik(){
         return (Qt.platform.os==='android'?unikObj.getPath(3):unikObj.getPath(4))+'/runik'
+    }
+    // Carpeta privada de Runik: se puede escribir desde el primer inicio, antes de que Android
+    // dé el permiso de archivos. Las APK hasta la v1.12.24.1 la guardan en Documents/runik.
+    function carpetaGui(){
+        return unikObj.getPath(4)+'/gui'
     }
     function leerVersion(archivo){
         let v=(''+unikObj.getFile(archivo)).trim()
@@ -1481,9 +1499,16 @@ Window {
         if(!app.isRunikStart)return leerVersion(':/VERSION')
         return leerVersion(decodeURIComponent(Qt.resolvedUrl('version').toString().replace('file://', '')))
     }
-    function versionGuiLocal(){
-        let c=carpetaRunik()+'/runik-start-main'
-        return unikObj.fileExist(c+'/main.qml')?leerVersion(c+'/version'):''
+    // La copia más nueva que hay en el equipo: {carpeta, version}. version '' si no hay ninguna
+    function guiGuardada(){
+        let r={carpeta: '', version: ''}
+        let lugares=[carpetaGui()+'/runik-start-main', carpetaRunik()+'/runik-start-main']
+        for(let i=0;i<lugares.length;i++){
+            if(!unikObj.fileExist(lugares[i]+'/main.qml') || !unikObj.fileExist(lugares[i]+'/version'))continue
+            let v=leerVersion(lugares[i]+'/version')
+            if(v!=='' && compararVersiones(v, r.version)>0)r={carpeta: lugares[i], version: v}
+        }
+        return r
     }
     // "v1.12.19.2" -> [1, 12, 19, 2], o null si no es una versión
     function numerosDeVersion(v){
@@ -1499,15 +1524,16 @@ Window {
         }
         return 0
     }
-    // 'apk': seguir con esta. 'local': la de la carpeta. 'bajar': descargar runik-start.
-    // remota: '' si no hay internet.
-    function decidirGui(apk, local, remota){
-        if(compararVersiones(remota, apk)>0)return compararVersiones(local, remota)>=0?'local':'bajar'
-        if(remota!=='')return 'apk'
-        return compararVersiones(local, apk)>0?'local':'apk'
+    // 'local': la guardada. 'bajar': descargar runik-start.
+    // local: '' si no hay ninguna. remota: '' si no se pudo leer (sin internet).
+    function decidirGui(local, remota){
+        if(local==='')return 'bajar'
+        return compararVersiones(local, remota)>=0?'local':'bajar'
     }
     function elegirGui(){
         app.eligiendoGui=true
+        // Con un ícono o un enlace se espera menos, para no demorar la app
+        tElegirGui.interval=unikObj.getRunikLaunchParameter()!=='' && guiGuardada().version!==''?2000:5000
         tElegirGui.start()
         fetchAppsList(app.urlVersionStart+'?r='+Date.now(), function(ok, datos){
             app.resolverGui(ok && numerosDeVersion(datos)?datos.trim():'')
@@ -1516,37 +1542,42 @@ Window {
     function resolverGui(remota){
         if(!app.eligiendoGui)return
         tElegirGui.stop()
-        let que=decidirGui(app.versionGui, versionGuiLocal(), remota)
-        console.log('GUI: APK '+app.versionGui+', carpeta '+versionGuiLocal()+', remota '+remota+' -> '+que)
-        if(que==='bajar'){
-            app.bajandoGui=true
-            unikObj.cProject='runik-start'
-            unikObj.uUrl=app.urlRunikStart
-            xDescarga.iniciar('la pantalla nueva de Runik')
+        let local=guiGuardada().version
+        let que=decidirGui(local, remota)
+        console.log('GUI: guardada '+local+', remota '+remota+' -> '+que)
+        // Si la guardada está dañada, se descarga de nuevo
+        if(que==='local' && abrirGuiGuardada()){
             app.eligiendoGui=false
-            tBajarGui.start()
-            unikObj.downloadGitHubZip(getGitHubZipUrl(app.urlRunikStart), 'runik-start_main.zip')
             return
         }
+        app.bajandoGui=true
         app.eligiendoGui=false
-        if(que==='local' && abrirGuiLocal())return
-        seguirRunik()
+        unikObj.cProject='runik-start'
+        unikObj.uUrl=app.urlRunikStart
+        xDescarga.iniciar('la pantalla de Runik')
+        tBajarGui.start()
+        unikObj.downloadGitHubZip(getGitHubZipUrl(app.urlRunikStart), 'runik-start_main.zip')
     }
-    // No se pudo descargar o abrir la nueva: la de la carpeta si es más nueva que esta, o esta
+    // No se pudo descargar o abrir la última: la guardada, aunque sea anterior, o la de la APK
     function sinGuiNueva(){
-        if(compararVersiones(versionGuiLocal(), app.versionGui)>0 && abrirGuiLocal())return
-        seguirRunik()
+        if(abrirGuiGuardada())return
+        console.log('GUI: no se pudo descargar y no hay ninguna guardada, se usa la de la APK')
+        arrancar()
     }
-    function abrirGuiLocal(){
-        let carpeta=carpetaRunik()+'/runik-start-main'
+    function abrirGuiGuardada(){
+        let carpeta=guiGuardada().carpeta
+        if(carpeta==='')return false
         let archivo=carpeta+'/main.qml'
-        if(!unikObj.fileExist(archivo))return false
         // Un main.qml con errores cerraría Runik en cada inicio: antes se prueba que compile
         let c=Qt.createComponent('file://'+archivo)
         let sirve=c!==null && c.status===Component.Ready
         if(!sirve)console.log('runik-start no se puede abrir: '+(c?c.errorString():''))
         if(c)c.destroy()
-        if(!sirve)return false
+        if(!sirve){
+            // Que no recuerde el error si se vuelve a descargar
+            if(typeof unik.clearComponentCache==='function')unik.clearComponentCache()
+            return false
+        }
         app.delegado=true
         unikObj.cd(carpeta)
         abrirQml(archivo)
@@ -2251,7 +2282,7 @@ Window {
         id: xAcercaDe
         titulo: 'Acerca de Runik'
         texto: '<b>Runik</b> '+(typeof actualizador!=='undefined'?actualizador.version:'')+'<br>'
-               +'Pantalla (GUI): '+app.versionGui+'<br>'
+               +'Pantalla (GUI): '+app.versionGui+(app.isRunikStart?'':', la de la APK')+'<br>'
                +'Tu número de usuario: '+usuario.idUsuario.split('').join(' ')+'<br><br>'
                +'Desarrollador: <b>Ricardo Martín Pizarro</b><br><br>'
                +'Runik fue creado con <b>Qt 6.11.0 Open Source</b> del Qt Project.<br><br>'
@@ -2525,6 +2556,41 @@ Window {
                     font.bold: true
                     Accessible.ignored: true
                 }
+            }
+        }
+    }
+
+    // Tapa la pantalla de la APK mientras se busca, descarga y abre la de runik-start
+    Rectangle{
+        id: xInicio
+        visible: app.eligiendoGui || app.bajandoGui || app.delegado
+        z: 70
+        color: 'black'
+        anchors.fill: parent
+        MouseArea{anchors.fill: parent}
+        Column{
+            anchors.centerIn: parent
+            width: parent.width-app.fs*2
+            spacing: app.fs*2
+            Image{
+                source: app.isRunikStart?'':'qrc:/logo.png'
+                width: app.fs*8
+                height: width
+                fillMode: Image.PreserveAspectFit
+                anchors.horizontalCenter: parent.horizontalCenter
+                Accessible.ignored: true
+            }
+            Text{
+                width: parent.width
+                text: !app.bajandoGui?'Iniciando Runik'
+                      :'Actualizando Runik'+(xDescarga.total>0 && !xDescarga.descomprimiendo?'\n'+Math.floor(xDescarga.recibido*100/xDescarga.total)+' %':'')
+                color: 'white'
+                font.pixelSize: app.fs*2.4
+                font.bold: true
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
         }
     }

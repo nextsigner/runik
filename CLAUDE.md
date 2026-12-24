@@ -5,7 +5,7 @@
   Ver APK_RELEASE.md.
 - Cada cambio de la GUI (`Main.qml`) va también a nextsigner/runik-start con el mismo número de
   versión: después de `cambiar_version.sh`, correr `bash copiar_a_runik_start.sh` y subir los dos
-  repositorios. Runik pasa solo a la GUI de runik-start cuando es más nueva que la de la APK, así que
+  repositorios. Runik muestra siempre la GUI de runik-start, y la de la APK solo si no la pudo descargar, así que
   lo que se sube ahí les llega a todos. Tiene que andar también con APK anteriores: preguntar antes
   (`typeof`) por lo nuevo de C++. Ver ACTUALIZAR.md.
 - Toda GUI para no videntes usa el doble toque de paula-fitness (1200 ms), nunca `onDoubleClicked`. En

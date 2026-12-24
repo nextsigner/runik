@@ -17,26 +17,32 @@ Partes: `actualizador.cpp` (objeto `actualizador` en QML), `InstaladorApk.java` 
 `Main.qml`. Los nombres de los APK (`..._arm64-v8a.apk`, `..._armeabi-v7a.apk`) los pone
 `deploy_to_release.sh`: si cambian, cambiar `finalApk()`.
 
-## La GUI: Main.qml de la APK o runik-start
-La pantalla de Runik puede actualizarse sin compilar otra APK. Está en dos lugares, con el mismo
-contenido y cada uno con su versión:
+## La GUI es siempre la de runik-start
 
-| GUI | Versión |
+La pantalla de Runik es el `main.qml` de [runik-start](https://github.com/nextsigner/runik-start), que se actualiza sin
+compilar otra APK. El `Main.qml` de la APK tiene el mismo contenido, pero no se muestra: al encender aparece
+"Iniciando Runik" (`xInicio`) mientras busca, descarga y abre la última. Solo se usa como respaldo.
+
+| Situación | Qué pantalla abre |
 |---|---|
-| `Main.qml`, dentro de la APK | archivo `VERSION` |
-| `main.qml` de [runik-start](https://github.com/nextsigner/runik-start), en `Documents/runik/runik-start-main` | archivo `version` |
+| Hay una más nueva en runik-start, o no hay ninguna guardada | La descarga y la abre |
+| La guardada ya es la última | La guardada, sin descargar |
+| Sin internet, o la descarga falla o no avanza en 20 segundos | La guardada, aunque sea anterior |
+| Lo mismo, y no hay ninguna guardada (el primer inicio) | La de la APK |
+| La guardada está dañada | La descarga de nuevo. Si no se puede, la de la APK |
 
-Al encender, después de los términos, Runik lee la versión remota de runik-start (espera hasta 5 segundos):
+- Los términos, la pregunta de accesibilidad y el aviso de APK nueva también los muestra runik-start.
+- Con un ícono o un enlace hace lo mismo y después abre la aplicación. Espera la respuesta 2 segundos en lugar de 5, para no demorarla.
+- Con `-dev` o `-folder` se usa siempre la de la APK.
+- Se guarda en la carpeta privada de Runik (`files/gui/runik-start-main`), que no necesita el permiso de archivos.
 
-| Situación | Qué hace |
+### APK anteriores
+
+| APK | Qué hace |
 |---|---|
-| La remota es más nueva que la APK y la carpeta no la tiene | Descarga runik-start y lo abre |
-| La remota es más nueva que la APK y la carpeta ya la tiene | Abre la de la carpeta, sin descargar |
-| La remota no es más nueva que la APK | Sigue con la de la APK |
-| Sin internet | Usa la más nueva entre la APK y la carpeta |
-| La descarga falla o no avanza en 20 segundos, o el `main.qml` tiene errores | La de la carpeta si sirve y es más nueva, o la de la APK |
-
-Con un ícono o un enlace se abre directo la aplicación, sin este paso. Con `-dev` se usa siempre la de la APK.
+| Hasta la v1.12.18.0 | Muestra su propia pantalla. Para ver la nueva hay que abrir `https://github.com/nextsigner/runik-start` |
+| v1.12.19.2 a v1.12.24.1 | Abre la de runik-start si es más nueva que la suya. La guarda en `Documents/runik/runik-start-main` |
+| v1.12.24.2 en adelante | Lo de arriba |
 
 Para publicar una GUI: `bash cambiar_version.sh`, `bash copiar_a_runik_start.sh` y push de los dos repositorios.
 El script copia también `UsuarioRunik.qml`, que `Main.qml` necesita al lado (y a `../juegos/comun`, si está).
