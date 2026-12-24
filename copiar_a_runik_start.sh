@@ -10,5 +10,8 @@ if [ ! -f "$DESTINO/main.qml" ]; then
     echo "No encontré runik-start en $DESTINO"; exit 1
 fi
 cp Main.qml "$DESTINO/main.qml"
+cp UsuarioRunik.qml "$DESTINO/UsuarioRunik.qml"
 cp VERSION "$DESTINO/version"
+# Juegos usa el mismo componente: si está al lado, también se actualiza (subirlo aparte)
+if [ -d ../juegos/comun ]; then cp UsuarioRunik.qml ../juegos/comun/UsuarioRunik.qml; fi
 echo "runik-start -> $(cat VERSION)"

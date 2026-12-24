@@ -14,3 +14,8 @@ Cada app tiene su código (`id`), su nombre y la url del repositorio:
 
 En la pantalla principal se puede escribir el código (por ejemplo `ss`) en lugar de la url.
 Si no se puede leer (por ejemplo, sin internet), Runik usa el `apps.json` que viene dentro de la APK (`qrc:/apps.json`).
+
+## Usuarios e instrucciones a distancia (instrucciones.json)
+
+Cada celular tiene un número de usuario de 8 dígitos. Al iniciar, Runik y Juegos leen `instrucciones.json` de este
+repositorio y aplican lo que haya para ese usuario. Ver [INSTRUCCIONES.md](INSTRUCCIONES.md).

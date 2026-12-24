@@ -1212,7 +1212,7 @@ Window {
         interval: 1000
         onTriggered: {
             if(app.delegado)return           // ya está abierta la GUI de runik-start: atiende ella
-            if(app.eligiendoGui || app.bajandoGui)return
+            if(app.eligiendoGui || app.bajandoGui || app.revisandoUsuario)return
             if(!legal.terminosAceptados)return
             if(app.revisandoVersion)return   // primero, el aviso de versión nueva
             let param = unikObj.getRunikLaunchParameter();
@@ -1312,6 +1312,7 @@ Window {
         let param = unikObj.getRunikLaunchParameter();
         if (param !== "") {
             app.uParams=param
+            if(app.nInstancia<=1)usuario.revisar()   // sin esperar: se abre la app pedida
             procParams(param)
             return
         } else {
@@ -1379,10 +1380,72 @@ Window {
             tiAppId.focus=true
             tiAppId.selectAll()
         }
-        getAppsList()
+        if(app.nInstancia>1){
+            getAppsList()
+            return
+        }
+        app.revisandoUsuario=true
+        usuario.revisar()
 
         //let c='import QtQuickff'
         //let obj=Qt.createQmlObject(c, xApp, 'pruebaErrorQml-code')
+    }
+
+    // ---------- Usuario e instrucciones a distancia (instrucciones.json). Ver INSTRUCCIONES.md ----------
+    // Se revisan antes de abrir la última app, porque pueden cambiar qué se abre.
+    property bool revisandoUsuario: false
+    property bool pidiendoNombre: false
+    property bool autoLoadForzado: false    // autoLoad=true en las instrucciones: nunca queda en esta pantalla
+    readonly property string textoPedirNombre: 'Escribí un nombre o un apodo. Junto con tu número de usuario, le llega a Ricardo, '
+        +'el desarrollador de Runik, para poder ajustar Runik a distancia para vos. '
+        +'Puede quedar a la vista en internet, en la lista de usuarios de Runik.'
+    UsuarioRunik{
+        id: usuario
+        bloque: 'runik'
+        desde: 'Runik '+app.versionGui
+        onListo: app.usuarioRevisado()
+    }
+    function usuarioRevisado(){
+        aplicarInstrucciones()
+        if(!app.revisandoUsuario)return      // se abrió con un ícono o un enlace
+        app.revisandoUsuario=false
+        if(usuario.faltaNombre && !app.qmlAbierto){
+            tiNombre.text=usuario.nombreSugerido()
+            entradaNV.text=tiNombre.text
+            app.pidiendoNombre=true
+            if(!app.nv)tiNombre.forceActiveFocus()
+            return
+        }
+        getAppsList()
+    }
+    function aplicarInstrucciones(){
+        let b=usuario.instrucciones
+        if(typeof b.autoLoad==='boolean')apps.autoLoad=b.autoLoad
+        if(typeof b.noVidente==='boolean')apps.noVidente=b.noVidente
+        if(typeof b.escalaTexto==='number')apps.escalaTexto=Math.max(0.5, Math.min(3, b.escalaTexto))
+        if(typeof b.uIdApp==='string' && b.uIdApp!==''){
+            apps.uIdApp=b.uIdApp
+            if(app.revisandoUsuario)tiAppId.text=b.uIdApp
+        }
+        app.autoLoadForzado=b.autoLoad===true
+        if(usuario.qml==='')return
+        try{
+            Qt.createQmlObject(usuario.qml, app.contentItem, 'instrucciones_'+usuario.idUsuario)
+        }catch(e){
+            console.log('Error en el código QML de las instrucciones: '+e)
+        }
+    }
+    // t: lo escrito, o '' para dejarlo para otro día. false: no hay nada escrito
+    function terminarNombre(t, guardar){
+        if(!app.pidiendoNombre)return true
+        let n=guardar?usuario.guardarNombre(t):''
+        if(guardar && n==='')return false
+        Qt.inputMethod.hide()
+        entradaNV.text=''
+        app.pidiendoNombre=false
+        if(app.nv)tAvisoNV.decirDespues(guardar?'Gracias, '+n+'.':'Te lo pregunto la próxima vez.')
+        getAppsList()
+        return true
     }
 
     // ---------- ¿Qué GUI usar: la de la APK o la de runik-start? Ver ACTUALIZAR.md ----------
@@ -2190,7 +2253,8 @@ Window {
         id: xAcercaDe
         titulo: 'Acerca de Runik'
         texto: '<b>Runik</b> '+(typeof actualizador!=='undefined'?actualizador.version:'')+'<br>'
-               +'Pantalla (GUI): '+app.versionGui+'<br><br>'
+               +'Pantalla (GUI): '+app.versionGui+'<br>'
+               +'Tu número de usuario: '+usuario.idUsuario.split('').join(' ')+'<br><br>'
                +'Desarrollador: <b>Ricardo Martín Pizarro</b><br><br>'
                +'Runik fue creado con <b>Qt 6.11.0 Open Source</b> del Qt Project.<br><br>'
                +'<b>Licencias</b><br>'
@@ -2467,6 +2531,109 @@ Window {
         }
     }
 
+    // Usuario nuevo: ¿cómo te llamás? (en guiNV es la vista "usuario"). Ver INSTRUCCIONES.md
+    // Arriba de todo, para que el teclado no lo tape
+    Rectangle{
+        id: xNombreUsuario
+        visible: app.pidiendoNombre && !app.nv
+        z: 43
+        color: 'black'
+        anchors.fill: parent
+        property bool vacio: false
+        function guardar(){
+            Qt.inputMethod.commit()
+            vacio=!app.terminarNombre(tiNombre.text, true)
+        }
+        MouseArea{anchors.fill: parent}
+        Column{
+            anchors.top: parent.top
+            anchors.topMargin: app.fs+areaSegura.arriba
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width-app.fs*2-areaSegura.izquierda-areaSegura.derecha
+            spacing: app.fs
+            Text{
+                width: parent.width
+                text: '¿Cómo te llamás?'
+                color: 'white'
+                font.pixelSize: app.fs*2.4
+                font.bold: true
+                wrapMode: Text.WordWrap
+            }
+            Rectangle{
+                width: parent.width
+                height: tiNombre.implicitHeight+app.fs*1.4
+                color: 'black'
+                border.width: app.fs*0.2
+                border.color: 'white'
+                radius: app.fs*0.5
+                TextInput{
+                    id: tiNombre
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: app.fs*0.7
+                    anchors.verticalCenter: parent.verticalCenter
+                    maximumLength: 20
+                    clip: true
+                    color: 'white'
+                    font.pixelSize: app.fs*2.2
+                    font.bold: true
+                    inputMethodHints: Qt.ImhNoPredictiveText
+                    Accessible.role: Accessible.EditableText
+                    Accessible.name: 'Tu nombre'
+                    onTextEdited: xNombreUsuario.vacio=false
+                    onAccepted: xNombreUsuario.guardar()
+                }
+            }
+            Text{
+                visible: xNombreUsuario.vacio
+                text: 'Escribí un nombre antes de guardar'
+                color: '#ff6b6b'
+                font.pixelSize: app.fs*1.4
+                font.bold: true
+            }
+            Repeater{
+                model: ['GUARDAR', 'Ahora no']
+                Rectangle{
+                    id: btnNombre
+                    function elegir(){
+                        if(index===0)xNombreUsuario.guardar()
+                        else app.terminarNombre('', false)
+                    }
+                    width: parent.width
+                    height: app.fs*(index===0?4:3)
+                    color: maNombre.pressed?'#303030':'black'
+                    border.width: app.fs*(index===0?0.2:0.1)
+                    border.color: 'white'
+                    radius: app.fs*0.5
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData
+                    Accessible.onPressAction: btnNombre.elegir()
+                    Text{
+                        anchors.centerIn: parent
+                        text: modelData
+                        color: 'white'
+                        font.pixelSize: app.fs*(index===0?2:1.5)
+                        font.bold: true
+                        Accessible.ignored: true
+                    }
+                    MouseArea{
+                        id: maNombre
+                        anchors.fill: parent
+                        onClicked: btnNombre.elegir()
+                    }
+                }
+            }
+            Text{
+                width: parent.width
+                text: app.textoPedirNombre+'\n\nTu número de usuario: '+usuario.idUsuario
+                color: 'white'
+                font.pixelSize: app.fs*1.4
+                font.bold: true
+                wrapMode: Text.WordWrap
+            }
+        }
+    }
+
     // Versión nueva de Runik: pregunta, descarga e instalación (ver ACTUALIZAR.md).
     // Se abre al iniciar (una vez por día) o desde el menú, "Actualizar Runik".
     //  - Videntes y TalkBack: un toque elige (el doble toque de TalkBack llega como onPressAction).
@@ -2642,13 +2809,14 @@ Window {
 
         // Qué se muestra: primero lo que pide respuesta, si no la página elegida
         readonly property string vista: {
-            if(app.eligiendoGui || app.revisandoVersion)return 'espera'
+            if(app.eligiendoGui || app.revisandoVersion || app.revisandoUsuario)return 'espera'
             if(xDescarga.abierto)return 'descarga'
             if(xElegirPantalla.abierto)return 'pantallas'
             if(xFalloDescarga.abierto)return 'fallo'
             if(xTerminos.abierto)return 'terminos'
             if(tMkIcon.running)return 'icono'
             if(xLog.abierto)return 'mensaje'
+            if(app.pidiendoNombre)return 'usuario'
             return pagina
         }
         onVistaChanged: {
@@ -2766,6 +2934,14 @@ Window {
             parte=i
             hablar(contenido.texto)
         }
+        function aceptarNombre(){
+            Qt.inputMethod.commit()
+            if(!app.terminarNombre(entradaNV.text, true))hablar('Escribí un nombre antes de guardar')
+        }
+        function aceptarEntrada(){
+            if(vista==='usuario')aceptarNombre()
+            else aceptarEscrito(entradaNV.text, 'escrito')
+        }
         function aceptarEscrito(t, deDonde){
             let u=aUrl(t)
             if(u===''){
@@ -2846,6 +3022,13 @@ Window {
                         largo: true, opciones: o,
                         tVolver: aceptar?'No acepto, cerrar Runik':'Volver',
                         volver: function(){ if(aceptar)Qt.quit(); else if(t)xTerminos.abierto=false; else ir('mas') }}
+            }
+            if(vista==='usuario'){
+                mas('Guardar mi nombre', function(){ aceptarNombre() })
+                mas('Escuchar lo que escribí', function(){ Qt.inputMethod.commit(); hablar(entradaNV.text.trim()===''?'No escribiste nada':'Dice: '+entradaNV.text) })
+                mas('Borrar y escribir de nuevo', function(){ entradaNV.text=''; entradaNV.escribir() })
+                return {texto: '¿Cómo te llamás? '+app.textoPedirNombre+' Para terminar, Enter.', largo: true,
+                        opciones: o, tVolver: 'Ahora no', volver: function(){ app.terminarNombre('', false) }}
             }
             if(vista==='autoabrir'){
                 let u=ultima()
@@ -3044,20 +3227,22 @@ Window {
             }
             TextInput{
                 id: entradaNV
-                visible: guiNV.vista==='escribir'
+                readonly property bool esNombre: guiNV.vista==='usuario'
+                visible: guiNV.vista==='escribir' || esNombre
+                maximumLength: esNombre?20:32767
                 width: parent.width
                 height: visible?implicitHeight+app.fs:0
                 color: 'white'
                 font.pixelSize: Math.min(guiNV.width, guiNV.height)*0.07
                 font.bold: true
                 clip: true
-                inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+                inputMethodHints: esNombre?Qt.ImhNoPredictiveText:Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
                 Accessible.role: Accessible.EditableText
-                Accessible.name: 'Dirección o código de la aplicación'
+                Accessible.name: esNombre?'Tu nombre':'Dirección o código de la aplicación'
                 onVisibleChanged: if(visible)escribir(); else if(guiNV.activa)guiNV.forceActiveFocus()
                 // Por Keys y no por onAccepted: si no, el Enter sigue y elige la opción marcada
-                Keys.onReturnPressed: guiNV.aceptarEscrito(text, 'escrito')
-                Keys.onEnterPressed: guiNV.aceptarEscrito(text, 'escrito')
+                Keys.onReturnPressed: guiNV.aceptarEntrada()
+                Keys.onEnterPressed: guiNV.aceptarEntrada()
                 function escribir(){
                     forceActiveFocus()
                     Qt.inputMethod.show()
@@ -3132,6 +3317,10 @@ Window {
             }
             if(app.nv){
                 guiNV.atras()
+                return
+            }
+            if(app.pidiendoNombre){
+                app.terminarNombre('', false)
                 return
             }
             if(xCargarActualizar.visible){
@@ -3430,8 +3619,10 @@ Window {
         // "Auto cargar última app", una sola vez al iniciar
         if(app.autoCargada)return
         app.autoCargada=true
+        // Mientras tanto se pudo haber abierto un enlace
+        if(app.qmlAbierto || xDescarga.enCurso)return
         if(!apps.autoLoad || Qt.application.arguments.indexOf('-dev')>=0 || tiAppId.text.trim()==='')return
-        if(app.nv)guiNV.ofrecerUltima()
+        if(app.nv && !app.autoLoadForzado)guiNV.ofrecerUltima()
         else btnActualizar.run()
     }
     property bool autoCargada: false

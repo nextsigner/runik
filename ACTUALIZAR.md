@@ -39,3 +39,4 @@ Al encender, después de los términos, Runik lee la versión remota de runik-st
 Con un ícono o un enlace se abre directo la aplicación, sin este paso. Con `-dev` se usa siempre la de la APK.
 
 Para publicar una GUI: `bash cambiar_version.sh`, `bash copiar_a_runik_start.sh` y push de los dos repositorios.
+El script copia también `UsuarioRunik.qml`, que `Main.qml` necesita al lado (y a `../juegos/comun`, si está).

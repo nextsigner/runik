@@ -16,3 +16,5 @@
 - Cada plugin o app nueva lleva un README.md que explique de qué se trata y cómo probarlo, con los
   enlaces a https://github.com/nextsigner/runik/releases/latest y al propio repositorio.
 - Se compila con qmake (`runik.pro`).
+- Usuarios nuevos: cuando Ricardo pase un ID, se agrega en `instrucciones.json` (ver INSTRUCCIONES.md). Antes de
+  subirlo, comprobar que el JSON sea válido: `node pruebas/usuario.js`. Este cambio no lleva versión nueva.
