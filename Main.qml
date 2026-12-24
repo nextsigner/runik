@@ -1395,7 +1395,6 @@ Window {
     // Se revisan antes de abrir la última app, porque pueden cambiar qué se abre.
     property bool revisandoUsuario: false
     property bool pidiendoNombre: false
-    property bool autoLoadForzado: false    // autoLoad=true en las instrucciones: nunca queda en esta pantalla
     readonly property string textoPedirNombre: 'Escribí un nombre o un apodo. Junto con tu número de usuario, le llega a Ricardo, '
         +'el desarrollador de Runik, para poder ajustar Runik a distancia para vos. '
         +'Puede quedar a la vista en internet, en la lista de usuarios de Runik.'
@@ -1427,7 +1426,6 @@ Window {
             apps.uIdApp=b.uIdApp
             if(app.revisandoUsuario)tiAppId.text=b.uIdApp
         }
-        app.autoLoadForzado=b.autoLoad===true
         if(usuario.qml==='')return
         try{
             Qt.createQmlObject(usuario.qml, app.contentItem, 'instrucciones_'+usuario.idUsuario)
@@ -2531,6 +2529,97 @@ Window {
         }
     }
 
+    // "Auto cargar última app": avisa 3 segundos antes, con un botón para cancelar por esta vez
+    // (en guiNV es la vista "autoabrir")
+    Rectangle{
+        id: xAutoAbrir
+        property bool abierto: false
+        property int faltan: 3
+        property string nombre: ''
+        visible: abierto && !app.nv
+        z: 43
+        color: 'black'
+        anchors.fill: parent
+        function empezar(){
+            nombre=guiNV.nombreDe(guiNV.ultima())
+            if(nombre==='')return
+            Qt.inputMethod.hide()
+            faltan=3
+            abierto=true
+            btnCancelarAuto.forceActiveFocus()
+        }
+        function cancelar(){
+            abierto=false
+        }
+        Timer{
+            interval: 1000
+            repeat: true
+            running: xAutoAbrir.visible && app.visible
+            onTriggered: {
+                // Mientras tanto se abrió un ícono o un enlace
+                if(app.qmlAbierto || xDescarga.enCurso){
+                    xAutoAbrir.cancelar()
+                    return
+                }
+                xAutoAbrir.faltan--
+                if(xAutoAbrir.faltan>0)return
+                xAutoAbrir.abierto=false
+                btnActualizar.run()
+            }
+        }
+        MouseArea{anchors.fill: parent}
+        Column{
+            anchors.centerIn: parent
+            width: parent.width-app.fs*2-areaSegura.izquierda-areaSegura.derecha
+            spacing: app.fs
+            Text{
+                width: parent.width
+                text: 'Se abre '+xAutoAbrir.nombre+' en'
+                color: 'white'
+                font.pixelSize: app.fs*2.4
+                font.bold: true
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
+            }
+            Text{
+                width: parent.width
+                text: xAutoAbrir.faltan
+                color: 'white'
+                font.pixelSize: app.fs*8
+                font.bold: true
+                horizontalAlignment: Text.AlignHCenter
+            }
+            Rectangle{
+                id: btnCancelarAuto
+                width: parent.width
+                height: app.fs*6
+                color: maCancelarAuto.pressed?'#303030':'black'
+                border.width: app.fs*0.25
+                border.color: 'white'
+                radius: app.fs*0.5
+                Keys.onReturnPressed: xAutoAbrir.cancelar()
+                Keys.onEnterPressed: xAutoAbrir.cancelar()
+                Accessible.role: Accessible.Button
+                Accessible.name: 'Cancelar, no abrir '+xAutoAbrir.nombre
+                Accessible.focusable: true
+                Accessible.onPressAction: xAutoAbrir.cancelar()
+                Text{
+                    anchors.centerIn: parent
+                    text: 'CANCELAR'
+                    color: 'white'
+                    font.pixelSize: app.fs*3
+                    font.bold: true
+                    Accessible.ignored: true
+                }
+                MouseArea{
+                    id: maCancelarAuto
+                    anchors.fill: parent
+                    onClicked: xAutoAbrir.cancelar()
+                }
+            }
+        }
+    }
+
     // Usuario nuevo: ¿cómo te llamás? (en guiNV es la vista "usuario"). Ver INSTRUCCIONES.md
     // Arriba de todo, para que el teclado no lo tape
     Rectangle{
@@ -2954,12 +3043,16 @@ Window {
         }
         // "Abrir la última aplicación al iniciar": da unos segundos para quedarse en Runik
         function ofrecerUltima(){
+            autoFrenado=false
             if(vista==='inicio' && ultima()!=='')ir('autoabrir')
         }
+        // Tocar la pantalla en cualquier lado, o una tecla, frena la cuenta
+        property bool autoFrenado: false
+        function frenarAuto(){ if(vista==='autoabrir')autoFrenado=true }
         Timer{
             id: tAutoAbrir
-            interval: 9000
-            running: guiNV.vista==='autoabrir' && guiNV.marcada<0 && guiNV.activa && app.visible
+            interval: 6500          // lo que tarda la voz en decir el aviso, más 3 segundos
+            running: guiNV.vista==='autoabrir' && !guiNV.autoFrenado && guiNV.activa && app.visible
             onTriggered: guiNV.abrirActualizando(guiNV.ultima())
         }
         function atras(){
@@ -3033,8 +3126,9 @@ Window {
             if(vista==='autoabrir'){
                 let u=ultima()
                 mas('Abrir ahora', function(){ abrirActualizando(u) })
-                return {texto: 'En unos segundos se abre '+nombreDe(u)+', la última que usaste. Para elegir otra cosa, tocá la pantalla.',
-                        opciones: o, tVolver: 'Quedarme en Runik', volver: a('inicio')}
+                return {texto: autoFrenado?'Apertura automática frenada. ¿Abrir '+nombreDe(u)+'?'
+                                          :'Se abre '+nombreDe(u)+'. Para cancelar, tocá la pantalla.',
+                        opciones: o, tVolver: 'Cancelar y quedarme en Runik', volver: a('inicio')}
             }
             if(vista==='apps'){
                 app.uAppsJson.forEach(function(x){ mas(x.nombre, function(){ elegirApp(x.url, 'apps') }) })
@@ -3140,7 +3234,7 @@ Window {
         // ---------- Voz ----------
         function decirTodo(){
             let t=contenido.texto
-            if(filas.length>0){
+            if(filas.length>0 && (vista!=='autoabrir' || autoFrenado)){     // ese aviso tiene que ser corto
                 t+='. '+(filas.length===1?'Una opción':filas.length+' opciones')+'.'
                 if(!yaExplico){
                     t+=' Deslizá un dedo por la pantalla para escucharlas y tocá dos veces para elegir. La última, abajo de todo, es siempre para volver o cerrar.'
@@ -3173,6 +3267,7 @@ Window {
             onTriggered: guiNV.hablar(guiNV.contenido.texto)
         }
         function tocar(n){
+            frenarAuto()
             marcada=n
             if(n===0)hablar(contenido.texto)
             else if(filas[n-1])hablar(filas[n-1].t)
@@ -3191,6 +3286,7 @@ Window {
         }
         Keys.onPressed: (e) => {
             let n=filas.length
+            frenarAuto()
             if(e.key===Qt.Key_Down || e.key===Qt.Key_Right){ tocar(marcada>=n?0:marcada+1); e.accepted=true }
             else if(e.key===Qt.Key_Up || e.key===Qt.Key_Left){ tocar(marcada<=0?n:marcada-1); e.accepted=true }
             else if(e.key===Qt.Key_Return || e.key===Qt.Key_Enter){ elegir(marcada); e.accepted=true }
@@ -3288,6 +3384,7 @@ Window {
             id: toqueNV
             anchors.fill: parent
             enabled: !guiNV.hayTalkback
+            onPressed: guiNV.frenarAuto()
             queHay: function(x, y){ return guiNV.queHay(x, y) }
             onTocado: (n) => guiNV.tocar(n)
             onElegido: (n) => guiNV.elegir(n)
@@ -3298,6 +3395,7 @@ Window {
             enabled: guiNV.activa && app.visible && !app.qmlAbierto
             ignoreUnknownSignals: true
             function onExplorado(x, y, fase){
+                if(fase===0)guiNV.frenarAuto()
                 if(fase!==1)toqueNV.actual=-1
                 if(fase===2)return
                 let p=guiNV.mapFromGlobal(x, y)
@@ -3321,6 +3419,10 @@ Window {
             }
             if(app.pidiendoNombre){
                 app.terminarNombre('', false)
+                return
+            }
+            if(xAutoAbrir.visible){
+                xAutoAbrir.cancelar()
                 return
             }
             if(xCargarActualizar.visible){
@@ -3622,8 +3724,9 @@ Window {
         // Mientras tanto se pudo haber abierto un enlace
         if(app.qmlAbierto || xDescarga.enCurso)return
         if(!apps.autoLoad || Qt.application.arguments.indexOf('-dev')>=0 || tiAppId.text.trim()==='')return
-        if(app.nv && !app.autoLoadForzado)guiNV.ofrecerUltima()
-        else btnActualizar.run()
+        // Antes de abrirla avisa y espera, por si se quiere cancelar
+        if(app.nv)guiNV.ofrecerUltima()
+        else xAutoAbrir.empezar()
     }
     property bool autoCargada: false
 

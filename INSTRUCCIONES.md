@@ -46,7 +46,7 @@ El ID va entre comillas. Para solo registrar a alguien alcanza con `"35135112": 
 
 | Clave | Valor | Qué hace |
 |---|---|---|
-| `autoLoad` | `true` | Se saltea siempre la pantalla de Runik: actualiza y abre la última aplicación usada. También en el modo para no videntes, sin la espera de 9 segundos. Si todavía no usó ninguna, queda en Runik |
+| `autoLoad` | `true` | Actualiza y abre la última aplicación usada, después de un aviso de 3 segundos que se puede cancelar por esa vez. Si todavía no usó ninguna, queda en Runik |
 | `autoLoad` | `false` | Queda siempre en la pantalla de Runik |
 | `uIdApp` | dirección de GitHub | Cambia cuál es la última aplicación. Con `autoLoad` en `true`, abre siempre esa |
 | `noVidente` | `true` / `false` | Modo para no videntes |
