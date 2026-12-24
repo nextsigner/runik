@@ -14,7 +14,7 @@ que crecer: si baja, Android no deja instalar.
 ## Publicar
 1. `git pull`
 2. Compilar en Release, con el paquete firmado, para cada arquitectura.
-3. `bash deploy_to_release.sh`: informa la versión, revisa que los APK sean de esa versión y los
+3. `bash deploy_to_release.sh`: informa la versión, dice de cada APK si está BIEN, VIEJO o FALTA, y los
    sube a Releases. Pregunta solo si se publica también el de 32 bits y si se sigue.
 
 **Publicar las dos arquitecturas**: los equipos de 32 bits solo reciben el aviso de actualización

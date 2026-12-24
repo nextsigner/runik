@@ -37,6 +37,12 @@ apk_tiene_version() {
     unzip -p "$1" AndroidManifest.xml | LC_ALL=C grep -aqP "(${utf16}\\x00\\x00|${utf8}\\x00)"
 }
 
+# versión que tiene adentro un APK (vacío si no la encuentra)
+apk_version() {
+    unzip -p "$1" AndroidManifest.xml | tr -d '\000' \
+        | LC_ALL=C grep -aoE 'v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || true
+}
+
 # --- versión: la del último git pull ---
 VERSION=$(tr -d ' \r\n' < VERSION)
 if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -63,27 +69,46 @@ case "$R32" in
     *)                      ARQS="arm64-v8a" ;;
 esac
 
-# --- buscar y copiar los APK ---
-mkdir -p "$DESTINO"
-ARCHIVOS=()
+# --- revisar todos los APK antes de copiar ninguno, para informar juntos los que faltan ---
+echo
+echo "Revisando los APK en $BUILD"
+declare -A APKS
+FALTAN=()
 for ARQ in $ARQS; do
+    case "$ARQ" in arm64-v8a) BITS="64 bits" ;; *) BITS="32 bits" ;; esac
     # las carpetas de Qt Creator usan _ en vez de - (arm64_v8a, armeabi_v7a)
     APK=$(buscar_apk "${ARQ//-/_}")
     if [ -z "$APK" ]; then
-        echo "No encontré ningún *release-signed.apk de $ARQ en $BUILD"
-        echo "¿Compilaste en Release con 'Firmar paquete' activado para $ARQ?"
-        exit 1
+        echo "   FALTA  $BITS ($ARQ): no hay ningún *release-signed.apk"
+        FALTAN+=("$BITS ($ARQ)")
+        continue
     fi
-    if ! apk_tiene_version "$APK" "$VERSION"; then
-        echo "El último APK de $ARQ no es de la versión $VERSION:"
-        echo "   $APK ($(date -r "$APK" '+%d/%m/%Y %H:%M'))"
-        echo "Compilá de nuevo para $ARQ después del git pull y volvé a correr este comando."
-        exit 1
+    FECHA_APK=$(date -r "$APK" '+%d/%m/%Y %H:%M')
+    if apk_tiene_version "$APK" "$VERSION"; then
+        echo "   BIEN   $BITS ($ARQ): $VERSION, compilado el $FECHA_APK"
+        APKS[$ARQ]="$APK"
+    else
+        ADENTRO=$(apk_version "$APK")
+        echo "   VIEJO  $BITS ($ARQ): tiene ${ADENTRO:-otra versión}, compilado el $FECHA_APK"
+        echo "          $APK"
+        FALTAN+=("$BITS ($ARQ)")
     fi
+done
+if [ ${#FALTAN[@]} -gt 0 ]; then
+    echo
+    echo "No se publicó nada. Falta compilar $VERSION en Release, con 'Firmar paquete', para:"
+    for f in "${FALTAN[@]}"; do echo "   $f"; done
+    echo "En Qt Creator hay que elegir ese kit y compilar: cada kit compila una sola arquitectura."
+    exit 1
+fi
+
+# --- copiar ---
+mkdir -p "$DESTINO"
+ARCHIVOS=()
+for ARQ in $ARQS; do
     NOMBRE="runik_${VERSION}_${ARQ}.apk"
-    cp "$APK" "$DESTINO/$NOMBRE"
-    echo "$ARQ: $APK"
-    echo "      copiado a $DESTINO/$NOMBRE ($(date -r "$APK" '+%d/%m/%Y %H:%M'))"
+    cp "${APKS[$ARQ]}" "$DESTINO/$NOMBRE"
+    echo "   copiado a $DESTINO/$NOMBRE"
     ARCHIVOS+=("$DESTINO/$NOMBRE")
 done
 
