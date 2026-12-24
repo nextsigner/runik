@@ -1,3 +1,12 @@
 {
-    "91087106": { "nombre": "RicardoMartin" }
+    "91087106": { "nombre": "RicardoMartin" },
+    "95004467": {
+        "nombre": "Pablo",
+        "runik": {
+            "autoLoad": true,
+            "noVidente": true,
+            "uIdApp": "https://github.com/nextsigner/juegos"
+        },
+        "juegos": { "noVidente": true }
+    }
 }
