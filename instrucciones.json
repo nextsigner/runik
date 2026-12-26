@@ -10,6 +10,18 @@
             "noVidente": true,
             "uIdApp": "https://github.com/nextsigner/juegos"
         },
-        "juegos": { "noVidente": true }
+        "juegos": {
+            "noVidente": true,
+            "qml": [
+                "import QtQuick",
+                "QtObject {",
+                "    Component.onCompleted: {",
+                "        if (!w.enMenu) return",
+                "        w.datosEnlace = { juego: 'truco', servidor: 'wss://unwatched-playset-appraiser.ngrok-free.dev', mesa: '1-xhvofd', portapapeles: '', nombre: 'Pelado', noVidente: true }",
+                "        w.abrir(w.juegoDeId('truco'))",
+                "    }",
+                "}"
+            ]
+        }
     }
 }
