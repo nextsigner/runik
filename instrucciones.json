@@ -1,5 +1,8 @@
 {
-    "91087106": { "nombre": "RicardoMartin" },
+    "91087106": {
+        "nombre": "RicardoMartin",
+        "juegos": { "noVidente": false }
+    },
     "95004467": {
         "nombre": "Pablo",
         "runik": {
