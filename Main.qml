@@ -396,7 +396,7 @@ Window {
                     Accessible.name: 'Url o código de la aplicación'
                     // Enter / Return (o "Listo" del teclado de Android): ¿Cargar o Actualizar?
                     onAccepted: {
-                        if(tiAppId.text.trim()==='')return
+                        if(app.idEscrito()==='')return
                         Qt.inputMethod.hide()
                         xCargarActualizar.abrir()
                     }
@@ -430,7 +430,7 @@ Window {
                     text: 'Cargar'
                     font.pixelSize: app.fs
                     onClicked: {
-                        let url=tiAppId.text
+                        let url=app.idEscrito()
                         if(url.indexOf('https:')!==0 && urlDeCodigo(url.trim())!==''){
                             url=urlDeCodigo(url.trim())
                         }
@@ -498,6 +498,7 @@ Window {
                     onClicked: run()
                     function run(){
                         console.log('btnActualizar.run()...')
+                        app.idEscrito()
                         let urlZipFile
                         if(tiAppId.text.indexOf('https:')===0 || tiAppId.text==='0'){
                             let url=tiAppId.text
@@ -3015,7 +3016,7 @@ Window {
             return u.substring(u.lastIndexOf('/')+1).replace(/[-_]/g, ' ')
         }
         function limpiar(u){
-            u=(''+u).trim()
+            u=app.sinEspacios(u)
             while(u.endsWith('/'))u=u.slice(0, -1)
             return u
         }
@@ -3694,7 +3695,7 @@ Window {
     // Arma el pedido para abrir la app del campo de texto en otra instancia
     // de Runik: "folder=..." si ya está descargada, si no "git=url".
     function paramOtraVentana(){
-        let t=tiAppId.text.trim()
+        let t=app.idEscrito()
         let url=''
         if(t.indexOf('https:')===0){
             url=t
@@ -3773,6 +3774,18 @@ Window {
             r=[]
         }
         return r
+    }
+    // Los ID de aplicación y las direcciones nunca llevan espacios: los que haya se escribieron sin querer
+    // (muchos teclados agregan uno al final de la palabra).
+    function sinEspacios(t){
+        return (''+t).replace(/[\s\u200B\uFEFF]+/g, '')
+    }
+    // Lo que dice el campo de texto, ya sin espacios. Se llama antes de procesarlo y corrige también el campo.
+    function idEscrito(){
+        Qt.inputMethod.commit()      // la palabra que el teclado tiene a medio escribir
+        let t=sinEspacios(tiAppId.text)
+        if(tiAppId.text!==t)tiAppId.text=t
+        return t
     }
     // Url de una app a partir de su código (id) de la lista; '' si no está.
     function urlDeCodigo(codigo){
