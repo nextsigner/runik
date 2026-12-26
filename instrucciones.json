@@ -26,6 +26,10 @@
     },
     "86240726": {
         "nombre": "Natalia",
+        "runik": {
+            "autoLoad": true,
+            "uIdApp": "https://github.com/nextsigner/juegos"
+        },
         "juegos": {
             "noVidente": false,
             "qml": [
