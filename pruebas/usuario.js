@@ -7,6 +7,11 @@ const ids = Object.keys(lista).map(k => k.padStart(8, '0'))
 ids.forEach(k => assert(/^\d{8}$/.test(k), 'ID no válido: ' + k))
 assert.strictEqual(new Set(ids).size, ids.length, 'hay un ID repetido')
 
+for (const k in lista) {
+    const inv = (lista[k].juegos || {}).invitacion
+    if (inv) assert(inv.de && /^https:\/\/github\.com\/nextsigner\/juegos\?\S*juego=\w+&servidor=\S+$/.test(inv.enlace), 'invitación mal escrita: ' + k)
+}
+
 const src = fs.readFileSync(path.join(raiz, 'UsuarioRunik.qml'), 'utf8')
 const funciones = src.match(/^    function (?:.*\}$|[\s\S]*?^    \})/mg).join('\n')
 function celular() {        // un celular: su configuración guardada dura entre inicios

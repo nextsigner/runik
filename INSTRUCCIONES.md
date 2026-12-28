@@ -58,7 +58,23 @@ El ID va entre comillas. Para solo registrar a alguien alcanza con `"35135112": 
 | Clave | Valor | Qué hace |
 |---|---|---|
 | `noVidente` | `true` / `false` | En qué modo arranca Juegos |
+| `invitacion` | `{ "id", "de", "enlace" }` | Le avisa que `de` lo invita a jugar y le pregunta si acepta, en modo vidente o no vidente. Si acepta, entra a la mesa del `enlace` |
 | `qml` | texto o lista de renglones | Código QML que corre dentro de `main.qml` de Juegos: puede usar `w` |
+
+Ejemplo de invitación, con el mismo enlace de la mesa que Juegos copia al crearla:
+
+```json
+"juegos": {
+    "invitacion": {
+        "id": "2026-12-28",
+        "de": "Ricardo",
+        "enlace": "https://github.com/nextsigner/juegos?param=git&juego=truco&servidor=192.168.1.3:8765&mesa=1&nombre=Pablin&novidente=1"
+    }
+}
+```
+
+Se pregunta una sola vez. Para invitar de nuevo con el mismo enlace hay que cambiar el `id`. Si no contesta (sale con
+Atrás), se le pregunta en el próximo inicio. Después de contestar puede volver a ella con *Buscar invitación*.
 
 Si el código no tiene `import`, se agrega `import QtQuick`. Corre en **cada** inicio. Si tiene un error, no corre y queda en el registro.
 
