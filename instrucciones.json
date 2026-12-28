@@ -11,12 +11,7 @@
             "uIdApp": "https://github.com/nextsigner/juegos"
         },
         "juegos": {
-            "noVidente": true,
-            "invitacion": {
-                "id": "2026-12-28",
-                "de": "Ricardo",
-                "enlace": "https://github.com/nextsigner/juegos?param=git&juego=truco&servidor=192.168.1.3:8765&mesa=1&nombre=Pablin&novidente=1"
-            }
+            "noVidente": true
         }
     },
     "86240726": {
