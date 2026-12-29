@@ -12,6 +12,10 @@ Cada app tiene su código (`id`), su nombre y la url del repositorio:
 ]
 ```
 
+Dos datos más son opcionales: `descripcion`, que se ve debajo del nombre, y `grupo`, que la muestra al final de la lista,
+bajo ese título (por ejemplo `"grupo": "Demos de plugins"`). La lista se ve con el botón **Apps disponibles** y, en el
+modo para no videntes, en **Aplicaciones**.
+
 En la pantalla principal se puede escribir el código (por ejemplo `ss`) en lugar de la url.
 Si no se puede leer (por ejemplo, sin internet), Runik usa el `apps.json` que viene dentro de la APK (`qrc:/apps.json`).
 

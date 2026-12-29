@@ -43,7 +43,7 @@ Window {
     property bool apaisado: width>height
     property int fs: (apaisado?width*0.035*escalaApaisado:width*0.035)*apps.escalaTexto
     property var uAppsList: []
-    // Apps de apps.json (raíz de la rama main de nextsigner/runik): [{id, nombre, url}]
+    // Apps de apps.json (raíz de la rama main de nextsigner/runik): [{id, nombre, url, descripcion, grupo}]
     property var uAppsJson: []
     // Texto de los términos y condiciones
     property string textoTerminos: '<b>TÉRMINOS Y CONDICIONES DE USO DE RUNIK</b><br>'
@@ -465,6 +465,7 @@ Window {
                             unikObj.cd(folderQml)
                             entregarParametros(mainFile)
                             app.abrirQml(mainFile)
+                            if(tiAppId.text!=='0')setHistorial(tiAppId.text)
                             if(tiAppId.text!=='0' && app.isRunikStart){
                                 apps.uIdApp=tiAppId.text
                             }
@@ -538,6 +539,13 @@ Window {
                         }
                     }
                 }
+            }
+            BotonVerde{
+                id: btnApps
+                text: 'Apps disponibles'
+                font.bold: true
+                anchors.horizontalCenter: parent.horizontalCenter
+                onClicked: xApps.abrir()
             }
             Row{
                 spacing: app.fs*0.5
@@ -1700,7 +1708,7 @@ Window {
         BotonRedondo{
             id: btnHistorialLateral
             tip: 'Ver el historial de apps'
-            onPulsado: getHistorial()
+            onPulsado: abrirHistorial()
             dibujar: function(ctx, w, h){
                 // Reloj con flecha que vuelve (historial)
                 let r=Math.min(w, h)*0.42
@@ -1777,14 +1785,15 @@ Window {
             anchors.centerIn: parent
             Repeater{
                 // "Actualizar Runik" aparece solo si hay una versión nueva
-                model: (app.versionNueva!==''?['Actualizar Runik']:[]).concat(['Historial', 'Ajustes', '¿Cómo se usa?', '¿Cómo usar Runik?', 'Compartir Runik', 'Acerca de', 'Contacto', 'Términos y condiciones'])
+                model: (app.versionNueva!==''?['Actualizar Runik']:[]).concat(['Apps disponibles', 'Historial', 'Ajustes', '¿Cómo se usa?', '¿Cómo usar Runik?', 'Compartir Runik', 'Acerca de', 'Contacto', 'Términos y condiciones'])
                 BotonVerde{
                     text: modelData
                     width: app.fs*13
                     onClicked: {
                         xMenu.visible=false
                         if(modelData==='Actualizar Runik')xVersion.abrirDesdeMenu()
-                        if(modelData==='Historial')getHistorial()
+                        if(modelData==='Apps disponibles')xApps.abrir()
+                        if(modelData==='Historial')abrirHistorial()
                         if(modelData==='Ajustes')xAjustes.visible=true
                         if(modelData==='¿Cómo se usa?')xComoSeUsa.visible=true
                         if(modelData==='¿Cómo usar Runik?')abrirAyuda()
@@ -2121,7 +2130,140 @@ Window {
             onClicked: xAjustes.visible=false
         }
     }
-    // Historial: tarjetas con el nombre de la app y su dirección
+    // Apps disponibles: las de apps.json, y al final las que tienen "grupo" con su título
+    Rectangle{
+        id: xApps
+        visible: false
+        z: 30
+        color: app.cFondo
+        border.width: 2
+        border.color: app.cVerde
+        radius: app.fs*0.5
+        anchors.fill: parent
+        anchors.topMargin: app.fs+areaSegura.arriba
+        anchors.bottomMargin: app.fs+areaSegura.abajo
+        anchors.leftMargin: app.fs+areaSegura.izquierda
+        anchors.rightMargin: app.fs+areaSegura.derecha
+        // Renglones: {titulo} o {nombre, descripcion, url}
+        readonly property var renglones: {
+            let r=app.appsDeGrupo('')
+            app.gruposDeApps().forEach(function(g){ r=r.concat([{titulo: g}], app.appsDeGrupo(g)) })
+            return r
+        }
+        function abrir(){
+            Qt.inputMethod.hide()
+            if(app.uAppsJson.length===0)getAppsList()      // no se pudo leer al iniciar
+            visible=true
+            lvApps.positionViewAtBeginning()
+        }
+        // Si ya está en el teléfono pregunta ¿Cargar o Actualizar?; si no, la descarga y la abre
+        function elegir(url){
+            visible=false
+            tiAppId.text=url
+            if(unikObj.fileExist(guiNV.carpetaDe(url)+'/main.qml'))xCargarActualizar.abrir()
+            else btnActualizar.run()
+        }
+        MouseArea{anchors.fill: parent}
+        Text{
+            id: tituloApps
+            text: 'Apps disponibles'
+            font.pixelSize: app.fs*2
+            font.bold: true
+            color: app.cVerde
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: app.fs
+        }
+        Text{
+            visible: app.uAppsJson.length===0
+            width: parent.width-app.fs*4
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignHCenter
+            text: 'Buscando la lista de apps...'
+            font.pixelSize: app.fs*1.3
+            font.bold: true
+            color: '#ffffff'
+            anchors.centerIn: parent
+        }
+        ListView{
+            id: lvApps
+            spacing: app.fs*0.5
+            clip: true
+            model: xApps.renglones
+            anchors.top: tituloApps.bottom
+            anchors.topMargin: app.fs
+            anchors.bottom: btnCerrarApps.top
+            anchors.bottomMargin: app.fs
+            anchors.left: parent.left
+            anchors.leftMargin: app.fs
+            anchors.right: parent.right
+            anchors.rightMargin: app.fs
+            delegate: Rectangle{
+                id: xItemApp
+                required property var modelData
+                readonly property bool esTitulo: modelData.titulo!==undefined
+                width: lvApps.width
+                height: colItemApp.height+app.fs*1.2
+                radius: app.fs*0.4
+                color: esTitulo?'transparent':(maItemApp.pressed?'#003d12':'#00150a')
+                border.width: esTitulo?0:1
+                border.color: Qt.rgba(0, 1, 0.25, 0.45)
+                Accessible.role: esTitulo?Accessible.Heading:Accessible.Button
+                Accessible.name: esTitulo?modelData.titulo:'Abrir '+modelData.nombre+'. '+modelData.descripcion
+                Accessible.onPressAction: if(!esTitulo)xApps.elegir(modelData.url)
+                MouseArea{
+                    id: maItemApp
+                    anchors.fill: parent
+                    enabled: !xItemApp.esTitulo
+                    onClicked: xApps.elegir(xItemApp.modelData.url)
+                }
+                Rectangle{
+                    visible: !xItemApp.esTitulo
+                    width: app.fs*0.3
+                    height: parent.height-app.fs*1.2
+                    radius: width*0.5
+                    color: app.cVerde
+                    anchors.left: parent.left
+                    anchors.leftMargin: app.fs*0.5
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                Column{
+                    id: colItemApp
+                    spacing: app.fs*0.15
+                    anchors.left: parent.left
+                    anchors.leftMargin: xItemApp.esTitulo?0:app.fs*1.4
+                    anchors.right: parent.right
+                    anchors.rightMargin: app.fs*0.6
+                    anchors.verticalCenter: parent.verticalCenter
+                    Text{
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        text: xItemApp.esTitulo?xItemApp.modelData.titulo:xItemApp.modelData.nombre
+                        font.pixelSize: app.fs*(xItemApp.esTitulo?1.5:1.35)
+                        font.bold: true
+                        color: xItemApp.esTitulo?app.cVerde:'#ffffff'
+                    }
+                    Text{
+                        visible: text!==''
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        text: xItemApp.esTitulo?'':xItemApp.modelData.descripcion
+                        font.pixelSize: app.fs
+                        color: '#9dffb8'
+                    }
+                }
+            }
+        }
+        BotonVerde{
+            id: btnCerrarApps
+            text: 'Cerrar'
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: app.fs
+            onClicked: xApps.visible=false
+        }
+    }
+    // Historial: tarjetas con el nombre de la app y su dirección. La última usada, primera.
     Rectangle{
         id: xHistorial
         visible: false
@@ -2313,7 +2455,8 @@ Window {
         texto: 'Runik descarga y abre aplicaciones hechas en QML que están publicadas en GitHub.<br><br>'
                +'<b>1. Elegir una app</b><br>'
                +'En el campo de texto de la pantalla principal escribí la dirección de un repositorio de GitHub, '
-               +'por ejemplo <i>https://github.com/nextsigner/zoolar</i>, o el código de una app de la lista de Runik.<br><br>'
+               +'por ejemplo <i>https://github.com/nextsigner/zoolar</i>, o el código de una app de la lista de Runik. '
+               +'También podés tocar <b>Apps disponibles</b> y elegir una de la lista: si no está en el teléfono, se descarga y se abre.<br><br>'
                +'<b>2. Abrirla</b><br>'
                +'• <b>Actualizar</b>: descarga la última versión desde GitHub y la abre. Mientras descarga se ve una ventana con el progreso.<br>'
                +'• <b>Cargar</b>: abre la copia que ya está descargada en el teléfono, sin usar internet.<br>'
@@ -2321,7 +2464,7 @@ Window {
                +'Si el teléfono no las pone una al lado de la otra, usá el botón de apps recientes de Android para dividir la pantalla.<br><br>'
                +'<b>3. Botones de la derecha</b><br>'
                +'• <b>Apagar</b>: cierra esta ventana de Runik. Las otras ventanas siguen abiertas.<br>'
-               +'• <b>Historial</b> (el reloj): muestra las apps que usaste. Tocá una para elegirla, o la ✕ para borrarla de la lista.<br>'
+               +'• <b>Historial</b> (el reloj): muestra las apps que usaste, la última primero. Tocá una para elegirla, o la ✕ para borrarla de la lista.<br>'
                +'• <b>Crear ícono</b> (el cuadrado con +): pone un ícono de la app elegida en la pantalla de inicio, para abrirla directo.<br><br>'
                +'<b>4. Menú</b> (las 3 rayitas)<br>'
                +'• <b>Ajustes</b>: cambiar el tamaño del texto y borrar la copia descargada (caché) de una app.<br>'
@@ -2956,6 +3099,7 @@ Window {
         property int marcada: -1          // lo último que se dijo: 0 el texto, 1 en adelante las opciones
         property string url: ''           // la app elegida
         property string origen: 'apps'    // desde dónde se eligió
+        property string grupo: ''         // el grupo de apps abierto (ej. "Demos de plugins")
         property string tituloTexto: ''
         property var partesTexto: []
         property bool dedoPedido: false
@@ -3073,7 +3217,8 @@ Window {
             unikObj.cProject=tiAppId.text.substring(tiAppId.text.lastIndexOf('/')+1)
             apps.uIdApp=tiAppId.text
             hablar('Abriendo '+nombreDe(u))
-            if(!app.cargarCarpetaApp(carpetaDe(u)))hablar('No se pudo abrir')
+            if(app.cargarCarpetaApp(carpetaDe(u)))setHistorial(tiAppId.text)
+            else hablar('No se pudo abrir')
         }
         function abrirTexto(titulo, html){
             tituloTexto=titulo
@@ -3198,8 +3343,13 @@ Window {
                         opciones: o, tVolver: 'Cancelar y quedarme en Runik', volver: a('inicio')}
             }
             if(vista==='apps'){
-                app.uAppsJson.forEach(function(x){ mas(x.nombre, function(){ elegirApp(x.url, 'apps') }) })
+                app.appsDeGrupo('').forEach(function(x){ mas(x.nombre, function(){ elegirApp(x.url, 'apps') }) })
+                app.gruposDeApps().forEach(function(g){ mas(g, function(){ grupo=g; ir('grupo') }) })
                 return {texto: 'Aplicaciones', opciones: o, volver: a('inicio')}
+            }
+            if(vista==='grupo'){
+                app.appsDeGrupo(grupo).forEach(function(x){ mas(x.nombre, function(){ elegirApp(x.url, 'grupo') }) })
+                return {texto: grupo, opciones: o, volver: a('apps')}
             }
             if(vista==='historial'){
                 let h=historial()
@@ -3526,6 +3676,10 @@ Window {
                 xLog.abierto=false
                 return
             }
+            if(xApps.visible){
+                xApps.visible=false
+                return
+            }
             if(xHistorial.visible){
                 xHistorial.visible=false
                 return
@@ -3667,6 +3821,7 @@ Window {
                 unik.addImportPath(folder+'/modules')
                 entregarParametros(mainPath)
                 app.abrirQml(mainPath)
+                usadaCarpeta(folder)
                 app.close()
                 return
             }
@@ -3765,7 +3920,8 @@ Window {
                 if(url.endsWith('/'))url=url.slice(0, -1)
                 let m0=url.split('/')
                 let repo=m0[m0.length-1]
-                lista.push({id: ''+a.id, nombre: a.nombre?''+a.nombre:repo, url: url})
+                lista.push({id: ''+a.id, nombre: a.nombre?''+a.nombre:repo, url: url,
+                            descripcion: ''+(a.descripcion||''), grupo: ''+(a.grupo||'')})
                 r.push(a.id+' '+repo+' '+url)
             }
             app.uAppsJson=lista
@@ -3773,6 +3929,14 @@ Window {
             console.log('Error en apps.json: '+e)
             r=[]
         }
+        return r
+    }
+    function appsDeGrupo(grupo){
+        return app.uAppsJson.filter(function(a){ return a.grupo===grupo })
+    }
+    function gruposDeApps(){
+        let r=[]
+        app.uAppsJson.forEach(function(a){ if(a.grupo!=='' && r.indexOf(a.grupo)<0)r.push(a.grupo) })
         return r
     }
     // Los ID de aplicación y las direcciones nunca llevan espacios: los que haya se escribieron sin querer
@@ -3856,24 +4020,37 @@ Window {
         // O si no coincide con el formato básico, devolvemos cadena vacía o intentamos parsear
         return "";
     }
-    function setHistorial(dato){
-        let s=''
+    // historial.txt: un renglón por app. La última usada va al final del archivo, y se muestra primera.
+    function lineasHistorial(){
         let fp=unikObj.getPath(4)+'/historial.txt'
-        let fd=''//unikObj.getFile(fp)
-        if(unikObj.fileExist(fp)){
-            fd=unikObj.getFile(fp)
-        }else{
-            fd=''
-        }
-        let lines=fd.split('\n')
-        for(var i=0;i<lines.length;i++){
-            if(lines[i]!==dato){
-                s+=lines[i]+'\n'
+        if(!unikObj.fileExist(fp))return []
+        return unikObj.getFile(fp).split('\n').filter(function(x){ return x.trim().length>1 })
+    }
+    // El código y la dirección de una app son la misma app
+    function claveHistorial(dato){
+        let d=sinEspacios(dato)
+        while(d.endsWith('/'))d=d.slice(0, -1)
+        return (urlDeCodigo(d)||d).toLowerCase()
+    }
+    function setHistorial(dato){
+        dato=(''+dato).trim()
+        if(dato==='')return
+        let clave=claveHistorial(dato)
+        let lines=lineasHistorial().filter(function(x){ return claveHistorial(x)!==clave })
+        lines.push(dato)
+        unikObj.setFile(unikObj.getPath(4)+'/historial.txt', lines.join('\n')+'\n')
+    }
+    // App abierta por su carpeta (un ícono del escritorio, otra ventana): si está en el historial, pasa a ser la última
+    function usadaCarpeta(folder){
+        let nombre=folder.substring(folder.lastIndexOf('/')+1).toLowerCase()
+        let lines=lineasHistorial()
+        for(let i=lines.length-1;i>=0;i--){
+            let c=claveHistorial(lines[i])
+            if(c.substring(c.lastIndexOf('/')+1)+'-main'===nombre){
+                setHistorial(lines[i])
+                return
             }
         }
-        s+=dato+'\n'
-        unikObj.setFile(fp, s)
-        console.log('Se guarda historial: '+fp)
     }
     function delHistorial(dato){
         let s=''
@@ -3896,29 +4073,16 @@ Window {
         console.log('Se eliminó la url: '+dato+' Archvivo: '+fp+':\nContenido:\n '+unikObj.getFile(fp))
         getHistorial()
     }
+    function abrirHistorial(){
+        getHistorial()
+        lv.positionViewAtBeginning()
+    }
     function getHistorial(){
-        let cant=0
-        let fp=unikObj.getPath(4)+'/historial.txt'
-        let fd=unikObj.getFile(fp)
-        if(fd==='error'){
-            l('El historial está vacío.')
-            return
-        }
+        let lines=lineasHistorial()
         lm.clear()
-        let lines=fd.split('\n')
-        for(var i=0;i<lines.length;i++){
-            if(lines[i]!=='\n'&&lines[i].length>1){
-                lm.append(lm.addItem(lines[i]))
-                cant++
-            }
-        }
-        if(cant>0){
-            xHistorial.visible=true
-        }else{
-            xHistorial.visible=false
-            l('El historial está vacío.')
-        }
-
+        for(let i=lines.length-1;i>=0;i--)lm.append(lm.addItem(lines[i]))      // la última usada, primera
+        xHistorial.visible=lines.length>0
+        if(lines.length===0)l('El historial está vacío.')
     }
     function abrirEscena3D() {
         var comp = Qt.createComponent("qrc:/Escena3D.qml");
