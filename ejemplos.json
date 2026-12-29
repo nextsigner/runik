@@ -1,0 +1,14 @@
+[
+    { "id": "juegos", "nombre": "Juegos", "url": "https://github.com/nextsigner/juegos", "descripcion": "Truco, Burako, Ruleta, Jodete, Escoba y más" },
+    { "id": "im1", "nombre": "IM1", "url": "https://github.com/nextsigner/im1", "descripcion": "Instrumento musical para tocar con los dedos" },
+    { "id": "iptv", "nombre": "TV del mundo", "url": "https://github.com/nextsigner/runik-iptv", "descripcion": "Canales de televisión de todo el mundo" },
+    { "id": "flowcam", "nombre": "FlowCam", "url": "https://github.com/nextsigner/flowcam", "descripcion": "Cámara frontal en un visor flotante" },
+    { "id": "demo-fluidsynth", "nombre": "Demo: música MIDI", "url": "https://github.com/nextsigner/runik-fluidsynth-plugin", "descripcion": "Sintetizador FluidSynth", "grupo": "Demos de plugins" },
+    { "id": "demo-grabador", "nombre": "Demo: grabar audio", "url": "https://github.com/nextsigner/runik-audio-record-plugin", "descripcion": "Graba con el micrófono", "grupo": "Demos de plugins" },
+    { "id": "demo-acm", "nombre": "Demo: salidas de audio", "url": "https://github.com/nextsigner/runik-acm-plugin", "descripcion": "Elige por dónde suena cada audio", "grupo": "Demos de plugins" },
+    { "id": "demo-conexion", "nombre": "Demo: conexiones", "url": "https://github.com/nextsigner/runik-conexion-plugin", "descripcion": "Aparatos por Bluetooth o cable USB", "grupo": "Demos de plugins" },
+    { "id": "demo-stream", "nombre": "Demo: transmitir en vivo", "url": "https://github.com/nextsigner/runik-stream-plugin", "descripcion": "La pantalla del celular a TikTok o YouTube", "grupo": "Demos de plugins" },
+    { "id": "demo-video", "nombre": "Demo: reproductor de video", "url": "https://github.com/nextsigner/runik-video-plugin", "descripcion": "Videos, listas M3U8 y cámaras de red", "grupo": "Demos de plugins" },
+    { "id": "demo-vision", "nombre": "Demo: reconocer objetos", "url": "https://github.com/nextsigner/runik-vision-plugin", "descripcion": "Dice qué ve la cámara", "grupo": "Demos de plugins" },
+    { "id": "demo-wabot", "nombre": "Demo: WhatsApp", "url": "https://github.com/nextsigner/runik-wabot-plugin", "descripcion": "Mensajes y encuestas en un grupo", "grupo": "Demos de plugins" }
+]

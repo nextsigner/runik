@@ -43,8 +43,9 @@ Window {
     property bool apaisado: width>height
     property int fs: (apaisado?width*0.035*escalaApaisado:width*0.035)*apps.escalaTexto
     property var uAppsList: []
-    // Apps de apps.json (raíz de la rama main de nextsigner/runik): [{id, nombre, url, descripcion, grupo}]
+    // Lo leído de apps.json y de ejemplos.json: [{id, nombre, url, descripcion, grupo}]. Ver getAppsList()
     property var uAppsJson: []
+    property var uEjemplos: []
     // Texto de los términos y condiciones
     property string textoTerminos: '<b>TÉRMINOS Y CONDICIONES DE USO DE RUNIK</b><br>'
         +'Última actualización: 30 de noviembre de 2026<br><br>'
@@ -2130,7 +2131,7 @@ Window {
             onClicked: xAjustes.visible=false
         }
     }
-    // Apps disponibles: las de apps.json, y al final las que tienen "grupo" con su título
+    // Apps disponibles: las de ejemplos.json y las de apps.json, con títulos
     Rectangle{
         id: xApps
         visible: false
@@ -2145,14 +2146,10 @@ Window {
         anchors.leftMargin: app.fs+areaSegura.izquierda
         anchors.rightMargin: app.fs+areaSegura.derecha
         // Renglones: {titulo} o {nombre, descripcion, url}
-        readonly property var renglones: {
-            let r=app.appsDeGrupo('')
-            app.gruposDeApps().forEach(function(g){ r=r.concat([{titulo: g}], app.appsDeGrupo(g)) })
-            return r
-        }
+        readonly property var renglones: app.renglonesApps()
         function abrir(){
             Qt.inputMethod.hide()
-            if(app.uAppsJson.length===0)getAppsList()      // no se pudo leer al iniciar
+            if(app.uAppsJson.length===0 || app.uEjemplos.length===0)getAppsList()      // no se pudo leer al iniciar
             visible=true
             lvApps.positionViewAtBeginning()
         }
@@ -2175,11 +2172,11 @@ Window {
             anchors.topMargin: app.fs
         }
         Text{
-            visible: app.uAppsJson.length===0
+            visible: xApps.renglones.length===0
             width: parent.width-app.fs*4
             wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter
-            text: 'Buscando la lista de apps...'
+            text: app.leyendoListas?'Buscando la lista de apps...':'No se pudo leer la lista de apps. Revisá la conexión a internet y volvé a entrar.'
             font.pixelSize: app.fs*1.3
             font.bold: true
             color: '#ffffff'
@@ -3154,8 +3151,9 @@ Window {
         // ---------- Datos ----------
         function nombreDe(u){
             u=limpiar(u)
-            for(let i=0;i<app.uAppsJson.length;i++){
-                if(app.uAppsJson[i].url.toLowerCase()===u.toLowerCase())return app.uAppsJson[i].nombre
+            let todas=app.uAppsJson.concat(app.uEjemplos)
+            for(let i=0;i<todas.length;i++){
+                if(todas[i].url.toLowerCase()===u.toLowerCase())return todas[i].nombre
             }
             return u.substring(u.lastIndexOf('/')+1).replace(/[-_]/g, ' ')
         }
@@ -3343,12 +3341,12 @@ Window {
                         opciones: o, tVolver: 'Cancelar y quedarme en Runik', volver: a('inicio')}
             }
             if(vista==='apps'){
-                app.appsDeGrupo('').forEach(function(x){ mas(x.nombre, function(){ elegirApp(x.url, 'apps') }) })
-                app.gruposDeApps().forEach(function(g){ mas(g, function(){ grupo=g; ir('grupo') }) })
+                app.uAppsJson.forEach(function(x){ mas(x.nombre, function(){ elegirApp(x.url, 'apps') }) })
+                app.gruposDeEjemplos().forEach(function(g){ mas(g, function(){ grupo=g; ir('grupo') }) })
                 return {texto: 'Aplicaciones', opciones: o, volver: a('inicio')}
             }
             if(vista==='grupo'){
-                app.appsDeGrupo(grupo).forEach(function(x){ mas(x.nombre, function(){ elegirApp(x.url, 'grupo') }) })
+                app.ejemplosDeGrupo(grupo).forEach(function(x){ mas(x.nombre, function(){ elegirApp(x.url, 'grupo') }) })
                 return {texto: grupo, opciones: o, volver: a('apps')}
             }
             if(vista==='historial'){
@@ -3878,66 +3876,75 @@ Window {
         log.text+=t+'\n'
         xLog.abierto=true
     }
-    // Lista de apps: lee apps.json de la raíz de la rama main de nextsigner/runik.
-    // Formato: [{"id": "ss", "nombre": "Sistema Solar", "url": "https://github.com/nextsigner/sistema-solar"}, ...]
-    // Si no se puede leer (sin internet, error), usa el apps.json que trae la APK (qrc:/apps.json).
-    // Se convierte a líneas "id repositorio url", el formato que ya usaba Runik.
-    property string urlAppsJson: 'https://raw.githubusercontent.com/nextsigner/runik/main/apps.json'
+    // La GUI lee tres archivos de la raíz de la rama main de nextsigner/runik:
+    //   apps.json           las aplicaciones
+    //   ejemplos.json       los ejemplos y los demos de plugins
+    //   instrucciones.json  lo que hay para cada usuario (lo lee UsuarioRunik.qml)
+    // Formato de los dos primeros: [{"id": "ss", "nombre": "Sistema Solar", "url": "https://github.com/nextsigner/sistema-solar"}, ...]
+    // y, si se quiere, "descripcion" y "grupo". Si uno no se puede leer se usa el que trae la APK (qrc).
+    // Los id de las dos listas sirven como código. Van a uAppsList como "id repositorio url".
+    property string urlListas: 'https://raw.githubusercontent.com/nextsigner/runik/main/'
+    property bool leyendoListas: false
     function getAppsList(){
-        let d = new Date(Date.now())
-        statusText.text = "Cargando...";
-        fetchAppsList(app.urlAppsJson+'?r='+d.getTime(), function(success, data) {
-            let lineas=[]
-            if (success) {
-                lineas=appsJsonALineas(data)
-            }
-            let origen='repositorio runik'
-            if (lineas.length===0) {
-                console.log('apps.json del repositorio no disponible, se usa el de la APK (qrc:/apps.json)')
-                let local=unikObj.getFile(':/apps.json')
-                if(local!=='error')lineas=appsJsonALineas(local)
-                origen='APK'
-            }
-            if (lineas.length>0) {
-                statusText.text = "Lista de aplicaciones (apps.json, "+origen+") cargada.";
-                statusText.text+='\n'+app.uAppsJson.map(function(a){return a.id+': '+a.nombre}).join('\n')
-            } else {
-                statusText.text = "No se pudo leer la lista de aplicaciones (apps.json)."
-            }
-            usarAppsList(lineas)
-        });
+        if(app.leyendoListas)return
+        app.leyendoListas=true
+        statusText.text='Cargando...'
+        let faltan=2
+        let listo=function(){
+            faltan--
+            if(faltan>0)return
+            app.leyendoListas=false
+            let todas=app.uAppsJson.concat(app.uEjemplos)
+            statusText.text=todas.length===0?'No se pudieron leer apps.json ni ejemplos.json.'
+                                            :todas.map(function(a){ return a.id+': '+a.nombre }).join('\n')
+            usarAppsList(todas.map(function(a){ return a.id+' '+a.url.substring(a.url.lastIndexOf('/')+1)+' '+a.url }))
+        }
+        leerLista('apps.json', function(lista){ app.uAppsJson=lista; listo() })
+        leerLista('ejemplos.json', function(lista){ app.uEjemplos=lista; listo() })
     }
-    function appsJsonALineas(data){
-        let r=[]
+    function leerLista(archivo, luego){
+        fetchAppsList(app.urlListas+archivo+'?r='+Date.now(), function(success, data){
+            let lista=success?listaDeJson(data, archivo):[]
+            if(lista.length===0){
+                console.log(archivo+' del repositorio no disponible, se usa el de la APK (qrc:/'+archivo+')')
+                let local=''+unikObj.getFile(':/'+archivo)      // las APK hasta la v1.12.29.0 no traen ejemplos.json
+                if(local.trim().charAt(0)==='[')lista=listaDeJson(local, archivo)
+            }
+            luego(lista)
+        })
+    }
+    function listaDeJson(data, archivo){
+        let lista=[]
         try{
             let j=JSON.parse(data)
-            if(!Array.isArray(j))j=j.apps||[]
-            let lista=[]
-            for(var i=0;i<j.length;i++){
+            for(let i=0;i<j.length;i++){
                 let a=j[i]
                 if(!a || !a.id || !a.url)continue
                 let url=(''+a.url).trim()
                 if(url.endsWith('/'))url=url.slice(0, -1)
-                let m0=url.split('/')
-                let repo=m0[m0.length-1]
-                lista.push({id: ''+a.id, nombre: a.nombre?''+a.nombre:repo, url: url,
-                            descripcion: ''+(a.descripcion||''), grupo: ''+(a.grupo||'')})
-                r.push(a.id+' '+repo+' '+url)
+                lista.push({id: ''+a.id, nombre: ''+(a.nombre||url.substring(url.lastIndexOf('/')+1)), url: url,
+                            descripcion: ''+(a.descripcion||''), grupo: ''+(a.grupo||'Ejemplos')})
             }
-            app.uAppsJson=lista
         }catch(e){
-            console.log('Error en apps.json: '+e)
-            r=[]
+            console.log('Error en '+archivo+': '+e)
+            return []
         }
-        return r
+        return lista
     }
-    function appsDeGrupo(grupo){
-        return app.uAppsJson.filter(function(a){ return a.grupo===grupo })
+    function ejemplosDeGrupo(grupo){
+        return app.uEjemplos.filter(function(a){ return a.grupo===grupo })
     }
-    function gruposDeApps(){
+    function gruposDeEjemplos(){
         let r=[]
-        app.uAppsJson.forEach(function(a){ if(a.grupo!=='' && r.indexOf(a.grupo)<0)r.push(a.grupo) })
+        app.uEjemplos.forEach(function(a){ if(r.indexOf(a.grupo)<0)r.push(a.grupo) })
         return r
+    }
+    // Renglones de "Apps disponibles": los ejemplos por grupo y después las de apps.json que no estén ya ahí
+    function renglonesApps(){
+        let r=[]
+        app.gruposDeEjemplos().forEach(function(g){ r=r.concat([{titulo: g}], app.ejemplosDeGrupo(g)) })
+        let otras=app.uAppsJson.filter(function(a){ return !app.uEjemplos.some(function(e){ return e.url===a.url }) })
+        return otras.length===0?r:r.concat([{titulo: 'Aplicaciones'}], otras)
     }
     // Los ID de aplicación y las direcciones nunca llevan espacios: los que haya se escribieron sin querer
     // (muchos teclados agregan uno al final de la palabra).
