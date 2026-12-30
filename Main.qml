@@ -1304,6 +1304,10 @@ Window {
     Connections{
         target: app.hayActualizador?actualizador:null
         function onRevisado(preguntar){
+            if(xVersion.consulta==='buscando'){
+                xVersion.terminarBusqueda()
+                return
+            }
             if(!app.revisandoVersion)return
             if(preguntar)xVersion.visible=true
             else app.seguirInicio()
@@ -1785,14 +1789,14 @@ Window {
             spacing: app.fs*0.5
             anchors.centerIn: parent
             Repeater{
-                // "Actualizar Runik" aparece solo si hay una versión nueva
-                model: (app.versionNueva!==''?['Actualizar Runik']:[]).concat(['Apps disponibles', 'Historial', 'Ajustes', '¿Cómo se usa?', '¿Cómo usar Runik?', 'Compartir Runik', 'Acerca de', 'Contacto', 'Términos y condiciones'])
+                // El primero está siempre: comprueba si hay una versión nueva (también con F5)
+                model: [app.versionNueva!==''?'Actualizar Runik':'Buscar actualizaciones'].concat(['Apps disponibles', 'Historial', 'Ajustes', '¿Cómo se usa?', '¿Cómo usar Runik?', 'Compartir Runik', 'Acerca de', 'Contacto', 'Términos y condiciones'])
                 BotonVerde{
                     text: modelData
                     width: app.fs*13
                     onClicked: {
                         xMenu.visible=false
-                        if(modelData==='Actualizar Runik')xVersion.abrirDesdeMenu()
+                        if(modelData==='Actualizar Runik' || modelData==='Buscar actualizaciones')xVersion.buscar()
                         if(modelData==='Apps disponibles')xApps.abrir()
                         if(modelData==='Historial')abrirHistorial()
                         if(modelData==='Ajustes')xAjustes.visible=true
@@ -2464,6 +2468,7 @@ Window {
                +'• <b>Historial</b> (el reloj): muestra las apps que usaste, la última primero. Tocá una para elegirla, o la ✕ para borrarla de la lista.<br>'
                +'• <b>Crear ícono</b> (el cuadrado con +): pone un ícono de la app elegida en la pantalla de inicio, para abrirla directo.<br><br>'
                +'<b>4. Menú</b> (las 3 rayitas)<br>'
+               +'• <b>Buscar actualizaciones</b>: comprueba si hay una versión nueva de Runik. También con la tecla F5.<br>'
                +'• <b>Ajustes</b>: cambiar el tamaño del texto y borrar la copia descargada (caché) de una app.<br>'
                +'• <b>¿Cómo usar Runik?</b>: abre la ayuda completa (modo básico, modo avanzado y novedades).<br>'
                +'• <b>Acerca de</b>, <b>Contacto</b> y <b>Términos y condiciones</b>.<br><br>'
@@ -2932,7 +2937,7 @@ Window {
     }
 
     // Versión nueva de Runik: pregunta, descarga e instalación (ver ACTUALIZAR.md).
-    // Se abre al iniciar (una vez por día) o desde el menú, "Actualizar Runik".
+    // Se abre al iniciar (una vez por día), o con F5 o desde el menú, que consultan en el momento: buscar().
     //  - Videntes y TalkBack: un toque elige (el doble toque de TalkBack llega como onPressAction).
     //  - No videntes sin TalkBack: al pasar el dedo dice lo que hay y el doble toque elige.
     Rectangle{
@@ -2946,19 +2951,59 @@ Window {
         readonly property int porc: app.hayActualizador && actualizador.total>0?Math.floor(actualizador.recibido*100/actualizador.total):0
         readonly property bool hayTalkback: typeof accesibilidad!=='undefined' && accesibilidad.talkback
         readonly property bool explorar: apps.noVidente && !hayTalkback
+        // Lo pedido con F5 o desde el menú: 'buscando', 'aldia', 'falla' o 'no' (esta ventana no puede). '' = hay una nueva
+        property string consulta: ''
+        // Los Settings de actualizador.cpp. Sin "dia", vuelve a consultar aunque ya lo haya hecho hoy
+        Settings{ id: cfgActualizador; category: 'actualizador' }
+        function buscar(){
+            if(visible || app.revisandoVersion)return
+            // Una descarga ya empezada, o lista para instalar
+            if(estado!==''){
+                visible=true
+                return
+            }
+            consulta=app.hayActualizador && Qt.platform.os==='android'?'buscando':'no'
+            visible=true
+            if(consulta==='no')return
+            cfgActualizador.setValue('dia', '')
+            cfgActualizador.sync()
+            tTopeBusqueda.restart()
+            actualizador.revisarDelDia()
+        }
+        // "dia" queda puesto solo si GitHub contestó bien
+        function terminarBusqueda(){
+            tTopeBusqueda.stop()
+            cfgActualizador.sync()
+            if(app.versionNueva!=='')consulta=''
+            else consulta=(''+cfgActualizador.value('dia', ''))!==''?'aldia':'falla'
+        }
+        Timer{ id: tTopeBusqueda; interval: 12000; onTriggered: if(xVersion.consulta==='buscando')xVersion.terminarBusqueda() }
+        onConsultaChanged: if(visible)tDecirVersion.restart()
         readonly property string titulo: {
+            if(estado===''){
+                if(consulta==='buscando')return 'Buscando una versión nueva de Runik…'
+                if(consulta==='aldia')return 'Runik está actualizado. Tenés la última versión: '+actualizador.version+'.'
+                if(consulta==='falla')return 'No se pudo comprobar si hay una versión nueva. Revisá la conexión a internet.'
+                if(consulta==='no')return app.nInstancia>1?'Esta es otra ventana de Runik. Las actualizaciones se buscan desde la ventana principal.':'Esta versión de Runik no puede buscar actualizaciones sola. La última está en la página de descargas.'
+            }
             if(estado==='descargando')return 'Descargando Runik '+nueva
             if(estado==='instalar')return 'Runik '+nueva+' ya está descargado. Tocá Instalar en el cartel de Android. Si te pide permiso para instalar aplicaciones, activalo para Runik, volvé acá y elegí Instalar. Al terminar, abrí Runik de nuevo.'
             if(estado==='error')return 'No se pudo actualizar Runik. '+actualizador.error
             return 'Hay una versión nueva de Runik: '+nueva+'. Tenés la '+(app.hayActualizador?actualizador.version:'')+'. ¿Querés actualizar?'
         }
         readonly property var opciones: {
+            if(estado===''){
+                if(consulta==='buscando')return ['Cancelar']
+                if(consulta==='aldia')return ['Listo']
+                if(consulta==='falla')return ['Probar de nuevo', 'Cerrar']
+                if(consulta==='no')return ['Página de descargas', 'Cerrar']
+            }
             if(estado==='descargando')return ['Cancelar']
             if(estado==='instalar')return ['Instalar', 'Seguir sin actualizar']
             if(estado==='error')return ['Reintentar', 'Seguir sin actualizar']
             return ['Actualizar ahora', 'Ahora no', 'No volver a avisar']
         }
-        readonly property string opcionAtras: estado==='descargando'?'Cancelar':(estado===''?'Ahora no':'Seguir sin actualizar')
+        readonly property string opcionAtras: estado==='' && consulta!==''?opciones[opciones.length-1]:estado==='descargando'?'Cancelar':(estado===''?'Ahora no':'Seguir sin actualizar')
         function hablar(t){
             if(typeof accesibilidad==='undefined')return
             if(hayTalkback)accesibilidad.anunciar(t)
@@ -2972,6 +3017,14 @@ Window {
             app.seguirInicio()
         }
         function elegir(o){
+            if(estado==='' && consulta!==''){
+                tTopeBusqueda.stop()
+                visible=false
+                consulta=''
+                if(o==='Página de descargas')Qt.openUrlExternally(app.urlReleasesRunik+'/latest')
+                if(o==='Probar de nuevo')buscar()
+                return
+            }
             if(o==='Actualizar ahora' || o==='Reintentar' || o==='Instalar'){
                 actualizador.actualizar()
                 return
@@ -2983,7 +3036,7 @@ Window {
         }
         function decirTodo(){
             let ayuda=hayTalkback?'':' Deslizá un dedo para escuchar las opciones y tocá dos veces para elegir.'
-            hablar(titulo+' '+(estado==='descargando'?'':'Opciones: '+opciones.join(', ')+'.'+ayuda))
+            hablar(titulo+' '+(estado==='descargando' || consulta==='buscando'?'':'Opciones: '+opciones.join(', ')+'.'+ayuda))
         }
         onVisibleChanged: if(visible)tDecirVersion.restart()
         onEstadoChanged: {
@@ -3389,6 +3442,7 @@ Window {
             }
             if(vista==='mas'){
                 mas('Ayuda de Runik', function(){ abrirAyuda() })
+                mas('Buscar actualizaciones de Runik', function(){ xVersion.buscar() })
                 mas('Ajustes', a('ajustes'))
                 mas('Compartir Runik', function(){ compartirRunik() })
                 mas('Contacto', a('contacto'))
@@ -3618,6 +3672,16 @@ Window {
                 toqueNV.pasar(p.x, p.y)
             }
             function onDobleToque(){ guiNV.elegir(guiNV.marcada) }
+        }
+    }
+    // F5: lo mismo que "Buscar actualizaciones" del menú. Solo en la pantalla de Runik: las apps tienen su propio F5
+    Shortcut{
+        sequence: 'F5'
+        autoRepeat: false
+        enabled: app.visible && !app.qmlAbierto && !app.eligiendoGui && !app.revisandoVersion && !app.revisandoUsuario && !app.pidiendoNombre && !xDescarga.abierto && !xNoVidente.visible && !(xTerminos.abierto && xTerminos.modoAceptar)
+        onActivated: {
+            xMenu.visible=false
+            xVersion.buscar()
         }
     }
     Shortcut{

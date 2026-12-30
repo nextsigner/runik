@@ -8,8 +8,14 @@ con APK para la misma arquitectura, pregunta:
 - **Ahora no**: vuelve a preguntar otro día.
 - **No volver a avisar**: no pregunta más por esa versión. Cuando salga otra, avisa.
 
-Mientras haya una versión nueva, el menú muestra **Actualizar Runik**. Sin internet no avisa nada, y
-prueba de nuevo en el próximo inicio.
+Sin internet no avisa nada, y prueba de nuevo en el próximo inicio.
+
+**F5**, o el primer ítem del menú, comprueba en el momento, aunque ya se haya revisado hoy o se haya elegido *No volver
+a avisar*. El ítem está siempre: dice **Buscar actualizaciones** o, si ya se sabe que hay una versión nueva, **Actualizar
+Runik**. En el modo para no videntes está en *Más opciones*. Contesta que Runik está actualizado, que hay una versión
+nueva o que no se pudo comprobar. Es `xVersion.buscar()`: borra la clave `dia` de los ajustes de `actualizador.cpp` y
+llama a `revisarDelDia()`, así que anda también con las APK anteriores. F5 vale solo en la pantalla de Runik, porque las
+aplicaciones tienen el suyo. En las ventanas 2 y 3 y en la PC muestra el enlace a la página de descargas.
 
 Android pide confirmar la instalación y, la primera vez, permitir que Runik instale aplicaciones.
 
