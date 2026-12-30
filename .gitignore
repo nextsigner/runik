@@ -1,0 +1,8 @@
+# Compilación
+build/
+
+# Configuración local y copias automáticas de Qt Creator
+.qtcreator/
+*.user
+*.user.*
+*.autosave
