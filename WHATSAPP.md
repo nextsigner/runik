@@ -1,49 +1,17 @@
 # WhatsApp en Runik (wabot)
 
-Runik trae **wabot**, un programa chico que conecta las apps QML con WhatsApp. Sirve para
-que una app lea y escriba en un chat o grupo: mandar mensajes, mandar encuestas y recibir
-los mensajes y los votos de la gente.
+**wabot** es un programa chico que conecta las apps QML con WhatsApp. Sirve para que una app lea y
+escriba en un chat o grupo: mandar mensajes, mandar encuestas y recibir los mensajes y los votos.
 
-- Va dentro del APK como `libwabot.so` (en `android/libs/arm64-v8a/` y, para 32 bits, en `android/libs/armeabi-v7a/`). No es una librería
-  de verdad: es un ejecutable. Se llama así porque Android solo deja ejecutar programas
-  que vienen en la carpeta de librerías de la app.
+- Desde la **v1.12.30.2 no va más dentro del APK**: es
+  [runik-wabot-plugin](https://github.com/nextsigner/runik-wabot-plugin), que se descarga aparte. Ahí
+  están el código, cómo compilarlo y cómo arrancarlo desde QML. `unik.getPath(1) + "/libwabot.so"` ya no existe.
 - Se vincula a una cuenta de WhatsApp como **dispositivo vinculado** (igual que WhatsApp Web).
   Conviene usar **un número aparte**, solo para el bot: no es la API oficial de WhatsApp y
   WhatsApp podría bloquear el número.
-- La app QML lo arranca y le habla por HTTP en `http://127.0.0.1:8081`, que solo se puede
-  usar desde el propio celular.
-- Si Runik se cierra, wabot también se cierra solo.
-- La sesión queda guardada en la carpeta que se le pasa con `-datos`. Con la misma carpeta,
-  no hay que volver a vincular.
-
-El código está en `wabot/` (Go, con la librería [whatsmeow](https://github.com/tulir/whatsmeow)).
-Para recompilarlo: instalar Go 1.26 o más nuevo y correr `sh wabot/compilar.sh` (compila 64 y
-32 bits; `sh wabot/compilar.sh 64` o `32` para uno solo). El de 64 bits no necesita el NDK; el de
-32 bits sí (Go no compila Android de 32 bits sin él).
-
-## Arrancarlo desde QML
-
-```qml
-import unik.UnikQProcess 1.0
-
-UnikQProcess { id: proceso }
-
-function arrancarWhatsApp() {
-    // si ya hay uno corriendo (otra app o una carga anterior), se usa ese
-    let x = new XMLHttpRequest()
-    x.onreadystatechange = function() {
-        if (x.readyState !== XMLHttpRequest.DONE) return
-        if (x.status === 200) return            // ya está corriendo
-        let exe = unik.getPath(1) + "/libwabot.so"       // carpeta de librerías del APK
-        let datos = unik.getPath(4) + "/wabot"           // carpeta privada de Runik
-        if (!proceso.iniciar(exe, ["-datos", datos])) console.log("wabot no arrancó")
-    }
-    x.open("GET", "http://127.0.0.1:8081/estado")
-    x.send()
-}
-```
-
-En la PC (Linux) se puede probar compilándolo con `go build` en `wabot/` y corriéndolo a mano.
+- La app QML le habla por HTTP en `http://127.0.0.1:8081`, que solo se puede usar desde el propio celular.
+- La sesión queda guardada en la carpeta de datos. Con la misma que usaba el wabot del APK
+  (`unik.getPath(4) + "/wabot"`), no hay que volver a vincular.
 
 ## API (todo en JSON)
 

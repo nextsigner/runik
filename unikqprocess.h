@@ -29,7 +29,7 @@ public:
         this->kill();
     }
     // Arranca un programa con argumentos (textos de QML). Devuelve true si arrancó.
-    // Lo usa, por ejemplo, wabot (ver WHATSAPP.md).
+    // WhatsApp (wabot) no lo necesita: es runik-wabot-plugin (ver WHATSAPP.md).
     Q_INVOKABLE bool iniciar(const QString programa, const QStringList argumentos){
         this->start(programa, argumentos);
         return this->waitForStarted(5000);
