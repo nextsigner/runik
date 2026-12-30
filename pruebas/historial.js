@@ -19,8 +19,8 @@ c.unikObj.getFile = a => a.startsWith(':/') ? (apk.includes(a.slice(2)) ? leer(a
 c.console = { log() {} }
 const cargar = (r, a) => { red = r; apk = a; veces = 0; c.getAppsList(); assert.strictEqual(veces, 1); assert(!c.leyendoListas); return [c.uAppsJson.length, c.uEjemplos.length].join() }
 assert.strictEqual(cargar([], []), '0,0'); assert.strictEqual(c.renglonesApps().length, 0)
-assert.strictEqual(cargar(['apps.json'], ['apps.json']), '6,0')        // una APK anterior, si falla ejemplos.json
-assert.strictEqual(cargar([], DOS), '6,12'); assert.strictEqual(cargar(DOS, []), '6,12')
+assert.strictEqual(cargar(['apps.json'], ['apps.json']), '7,0')        // una APK anterior, si falla ejemplos.json
+assert.strictEqual(cargar([], DOS), '7,13'); assert.strictEqual(cargar(DOS, []), '7,13')
 const ver = () => { c.getHistorial(); return lm.l.join(' ') }
 const U = 'https://github.com/nextsigner/', F = '/p/historial.txt'
 assert.strictEqual(ver(), ''); assert.strictEqual(avisos.length, 1); assert(!c.xHistorial.visible)
@@ -35,9 +35,9 @@ assert.strictEqual(disco[F], `${U}a\n${U}b\n`)
 const porId = {}
 for (const a of [...c.uAppsJson, ...c.uEjemplos]) { assert(!/\s/.test(a.id)); assert(!porId[a.id] || porId[a.id] === a.url, 'código repetido: ' + a.id); porId[a.id] = a.url }
 for (const r of ['im1', 'juegos', 'runik-iptv', 'flowcam']) assert(c.ejemplosDeGrupo('Ejemplos').some(a => a.url === U + r), r)
-assert.strictEqual(c.ejemplosDeGrupo('Demos de plugins').length, 8)
+assert.strictEqual(c.ejemplosDeGrupo('Demos de plugins').length, 9)
 const R = c.renglonesApps(), urls = R.filter(x => x.url).map(x => x.url)
 assert.strictEqual(R.filter(x => x.titulo).map(x => x.titulo).join(), 'Ejemplos,Demos de plugins,Aplicaciones')
-assert.strictEqual(new Set(urls).size, urls.length); assert.strictEqual(urls.length, 17)
+assert.strictEqual(new Set(urls).size, urls.length); assert.strictEqual(urls.length, 19)
 assert.strictEqual(c.urlDeCodigo('im1'), U + 'im1'); assert.strictEqual(c.urlDeCodigo('ss'), U + 'sistema-solar')
 console.log('Historial y listas de apps: bien')

@@ -39,7 +39,6 @@ SOURCES += \
         qmlerrorlogger.cpp \
         row.cpp \
         servidorhttp.cpp \
-        swissephmanager.cpp \
         ul.cpp \
         unikargsproc.cpp \
         unikqprocess.cpp \
@@ -79,7 +78,6 @@ HEADERS += \
     qmlerrorlogger.h \
     row.h \
     servidorhttp.h \
-    swissephmanager.h \
     ul.h \
     unikargsproc.h \
     unikqprocess.h \

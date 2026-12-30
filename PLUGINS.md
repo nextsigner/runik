@@ -13,9 +13,18 @@ Bluetooth y BLE: Arduino, ESP32, ELM327, sensores),
 [runik-stream-plugin](https://github.com/nextsigner/runik-stream-plugin) (transmite la pantalla en
 vivo por RTMP, como OBS, y la graba en un .mp4 con voz),
 [runik-video-plugin](https://github.com/nextsigner/runik-video-plugin) (reproductor de video con mpv:
-más formatos, subtítulos, pistas, M3U8 y cámaras) y
+más formatos, subtítulos, pistas, M3U8 y cámaras),
+[runik-swe-plugin](https://github.com/nextsigner/runik-swe-plugin) (Swiss Ephemeris: cálculos
+astronómicos y astrológicos) y
 [runik-vision-plugin](https://github.com/nextsigner/runik-vision-plugin) (reconoce objetos con la
 cámara, sin internet: orienta a personas no videntes y vigila).
+
+## Astronomía y astrología: siempre con runik-swe-plugin
+
+Hasta la v1.12.29.1, Swiss Ephemeris venía dentro de la APK (`import swe 1.0`). Desde la **v1.12.30.0** no
+está más: toda app que haga cálculos astronómicos o astrológicos carga runik-swe-plugin, con
+`import runik.Swe`. Las funciones son las mismas. Lo más simple es copiar a la app su `CargadorSwe.qml`,
+que carga el plugin, lo descarga si falta y avisa cuando está listo.
 
 ## Desde una app QML
 

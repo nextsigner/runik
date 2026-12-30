@@ -7,7 +7,6 @@
 #include "ul.h"
 #include "qmlclipboardadapter.h"
 #include "qmlerrorlogger.h"
-#include "swissephmanager.h"
 #include "androidshare.h"
 #include "accesibilidad.h"
 #include "ventana.h"
@@ -76,7 +75,7 @@ int main(int argc, char *argv[])
     //<--Register Types
     qmlRegisterType<UL>("unik.Unik", 1, 0, "Unik");
     qmlRegisterType<UnikQProcess>("unik.UnikQProcess", 1, 0, "UnikQProcess");
-    qmlRegisterType<SwissEphManager>("swe", 1, 0, "Swe");
+    // Swiss Ephemeris ya no va en la APK: es runik-swe-plugin (ver PLUGINS.md)
     // Servidor HTTP para las apps QML (páginas para navegadores de la red): ver HTTP.md
     qmlRegisterType<ServidorHttp>("runik.ServidorHttp", 1, 0, "ServidorHttp");
     engine.rootContext()->setContextProperty("unik", &u);

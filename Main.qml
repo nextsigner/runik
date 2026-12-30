@@ -2436,8 +2436,8 @@ Window {
                +'<a href="https://code.qt.io">code.qt.io</a>, y el de Runik en su repositorio.<br><br>'
                +'Qt Quick 3D se usa bajo la licencia GNU GPL versión 3. '
                +'QuaZip se usa bajo la licencia GNU LGPL versión 2.1. '
-               +'Swiss Ephemeris es Copyright (C) Astrodienst AG y se usa bajo la licencia GNU AGPL '
-               +'(o la Swiss Ephemeris Professional License).<br><br>'
+               +'Las apps de astronomía y astrología usan Swiss Ephemeris, que se descarga aparte (runik-swe-plugin). '
+               +'Es Copyright (C) Astrodienst AG y se usa bajo la licencia GNU AGPL versión 3.<br><br>'
                +'Runik no está afiliado a The Qt Company ni al Qt Project. '
                +'Qt es una marca registrada de The Qt Company Ltd.<br><br>'
                +'<b>Repositorio</b><br>'
@@ -2473,7 +2473,8 @@ Window {
                +'<b>6. Para programadores</b><br>'
                +'La app tiene que tener un archivo <i>main.qml</i> en la raíz de la rama <i>main</i> del repositorio. '
                +'Si usa módulos propios, van en una carpeta <i>modules</i>. '
-               +'Desde el QML están disponibles los objetos <i>unik</i>, <i>instancias</i>, <i>ventana</i>, <i>accesibilidad</i> y el tipo <i>Swe</i> (Swiss Ephemeris). '
+               +'Desde el QML están disponibles los objetos <i>unik</i>, <i>instancias</i>, <i>ventana</i>, <i>accesibilidad</i> y <i>plugins</i>. '
+               +'Los cálculos astronómicos y astrológicos (Swiss Ephemeris) están en el plugin <i>runik-swe-plugin</i>. '
                +'Más información en <a href="https://github.com/nextsigner/runik">github.com/nextsigner/runik</a>.'
     }
     PanelInfo{
