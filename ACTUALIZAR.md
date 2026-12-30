@@ -15,7 +15,8 @@ a avisar*. El ítem está siempre: dice **Buscar actualizaciones** o, si ya se s
 Runik**. En el modo para no videntes está en *Más opciones*. Contesta que Runik está actualizado, que hay una versión
 nueva o que no se pudo comprobar. Es `xVersion.buscar()`: borra la clave `dia` de los ajustes de `actualizador.cpp` y
 llama a `revisarDelDia()`, así que anda también con las APK anteriores. Abajo de la
-pantalla principal se ve qué versión de runik-start está abierta. F5 vale solo en la pantalla de Runik, porque las
+pantalla principal están, por separado, la APK instalada (la que dice Android), la última APK publicada en los Releases y
+la versión de runik-start. F5 vale solo en la pantalla de Runik, porque las
 aplicaciones tienen el suyo. En las ventanas 2 y 3 y en la PC muestra el enlace a la página de descargas.
 
 Android pide confirmar la instalación y, la primera vez, permitir que Runik instale aplicaciones.

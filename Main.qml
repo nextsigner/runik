@@ -1280,6 +1280,49 @@ Window {
     property bool hayActualizador: typeof actualizador!=='undefined' && app.nInstancia<=1
     property bool revisandoVersion: false
     property string versionNueva: hayActualizador?actualizador.disponible:''
+    // ---------- Versión de la APK: la instalada y la última publicada en los Releases ----------
+    // No se mezclan con versionGui, que es la de esta pantalla y se actualiza sola
+    readonly property string apkInstalada: typeof actualizador!=='undefined'?(''+actualizador.version):''
+    property string apkPublicada: ''
+    property string consultaPublicada: 'buscando'      // 'buscando', 'bien' o 'falla'
+    readonly property string textoPantalla: 'Pantalla (runik-start, se actualiza sola): '+app.versionGui
+    function buscarPublicada(){
+        app.consultaPublicada='buscando'
+        fetchAppsList('https://api.github.com/repos/nextsigner/runik/releases?per_page=15', function(ok, datos){
+            let v=ok?publicadaDe(datos):''
+            if(v!=='')app.apkPublicada=v
+            app.consultaPublicada=v!==''?'bien':'falla'
+        })
+    }
+    // La versión más nueva que tenga una APK para descargar, o ''
+    function publicadaDe(datos){
+        let mejor=''
+        try{
+            JSON.parse(datos).forEach(function(r){
+                if(r.draft || r.prerelease || !numerosDeVersion(r.tag_name))return
+                if(!r.assets.some(function(a){ return /\.apk$/.test(a.name) }))return
+                if(compararVersiones(r.tag_name, mejor)>0)mejor=r.tag_name
+            })
+        }catch(e){ console.log('No se entienden los Releases: '+e) }
+        return mejor
+    }
+    readonly property bool apkAtrasada: apkPublicada!=='' && compararVersiones(apkPublicada, apkInstalada)>0
+    function textoVersiones(){
+        let t='APK de Runik instalada: '+(app.apkInstalada!==''?app.apkInstalada:'muy vieja, no dice su versión')+'\nÚltima APK publicada: '
+        if(app.consultaPublicada==='buscando')return t+'buscando…'
+        if(app.apkPublicada==='')return t+'no se pudo comprobar'
+        return t+app.apkPublicada+(app.apkAtrasada?'. Hay que actualizar: F5':'. Estás al día')
+    }
+    Timer{
+        interval: 1500
+        running: true
+        repeat: true
+        onTriggered: {
+            if(app.eligiendoGui || app.bajandoGui || app.revisandoVersion)return
+            stop()
+            if(!app.delegado)app.buscarPublicada()
+        }
+    }
     function iniciar(){
         if(!app.hayActualizador){
             iniciarRunik()
@@ -2448,8 +2491,9 @@ Window {
     PanelInfo{
         id: xAcercaDe
         titulo: 'Acerca de Runik'
-        texto: '<b>Runik</b> '+(typeof actualizador!=='undefined'?actualizador.version:'')+'<br>'
-               +'Pantalla (GUI): '+app.versionGui+(app.isRunikStart?'':', la de la APK')+'<br>'
+        texto: '<b>Runik</b> '+'<br>'
+               +app.textoVersiones().replace(/\n/g, '<br>')+'<br>'
+               +(app.isRunikStart?app.textoPantalla:'Pantalla: la que trae la APK')+'<br>'
                +'Tu número de usuario: '+usuario.idUsuario.split('').join(' ')+'<br><br>'
                +'Desarrollador: <b>Ricardo Martín Pizarro</b><br><br>'
                +'Runik fue creado con <b>Qt 6.11.0 Open Source</b> del Qt Project.<br><br>'
@@ -2995,6 +3039,7 @@ Window {
         function buscar(){
             if(visible)return
             if(xAutoAbrir.abierto)xAutoAbrir.cancelar()
+            app.buscarPublicada()
             // Una descarga ya empezada, o lista para instalar
             if(estado!==''){
                 visible=true
@@ -3020,19 +3065,19 @@ Window {
         readonly property string titulo: {
             if(estado===''){
                 if(consulta==='buscando')return 'Buscando una versión nueva de Runik…'
-                if(consulta==='aldia')return 'Runik está actualizado. Tenés la última versión: '+actualizador.version+'.'
-                if(consulta==='falla')return 'No se pudo comprobar si hay una versión nueva. Revisá la conexión a internet.'
-                if(consulta==='no')return app.nInstancia>1?'Esta es otra ventana de Runik. Las actualizaciones se buscan desde la ventana principal.':'Esta versión de Runik no puede buscar actualizaciones sola. La última está en la página de descargas.'
+                if(consulta==='aldia')return (app.apkAtrasada?'Hay una APK de Runik más nueva, pero esta no la pudo encontrar sola. Descargala desde la página.':'La APK de Runik está actualizada.')+'\n'+app.textoVersiones()
+                if(consulta==='falla')return 'No se pudo comprobar si hay una APK nueva. Revisá la conexión a internet.\n'+app.textoVersiones()
+                if(consulta==='no')return app.nInstancia>1?'Esta es otra ventana de Runik. Las actualizaciones se buscan desde la ventana principal.':'Esta versión de Runik no puede buscar actualizaciones sola. La última está en la página de descargas.\n'+app.textoVersiones()
             }
             if(estado==='descargando')return 'Descargando Runik '+nueva
             if(estado==='instalar')return 'Runik '+nueva+' ya está descargado. Tocá Instalar en el cartel de Android. Si te pide permiso para instalar aplicaciones, activalo para Runik, volvé acá y elegí Instalar. Al terminar, abrí Runik de nuevo.'
             if(estado==='error')return 'No se pudo actualizar Runik. '+actualizador.error
-            return 'Hay una versión nueva de Runik: '+nueva+'. Tenés la '+(app.hayActualizador?actualizador.version:'')+'. ¿Querés actualizar?'
+            return 'Hay una APK nueva de Runik: '+nueva+'. Tenés instalada la '+app.apkInstalada+'. ¿Querés actualizar?'
         }
         readonly property var opciones: {
             if(estado===''){
                 if(consulta==='buscando')return ['Cancelar']
-                if(consulta==='aldia')return ['Listo']
+                if(consulta==='aldia')return app.apkAtrasada?['Página de descargas', 'Cerrar']:['Listo']
                 if(consulta==='falla')return ['Probar de nuevo', 'Cerrar']
                 if(consulta==='no')return ['Página de descargas', 'Cerrar']
             }
@@ -3890,13 +3935,16 @@ Window {
             }
         }
     }
-    // Qué pantalla de Runik está abierta: si una novedad no aparece, acá se ve si ya se descargó
+    // Las versiones, siempre a la vista. La de la APK es la que dice Android, no la de esta pantalla (runik-start)
     Text{
         visible: !app.nv
-        text: 'Pantalla de Runik '+app.versionGui
+        text: app.textoVersiones()+'\n'+app.textoPantalla
         color: '#ffffff'
-        font.pixelSize: app.fs
+        font.pixelSize: app.fs*1.2
         font.bold: true
+        width: parent.width-app.fs*2
+        wrapMode: Text.WordWrap
+        horizontalAlignment: Text.AlignHCenter
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: app.fs*0.5+areaSegura.abajo
