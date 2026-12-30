@@ -11,7 +11,7 @@ audio: parlante, Bluetooth, auriculares, USB o HDMI),
 [runik-conexion-plugin](https://github.com/nextsigner/runik-conexion-plugin) (datos por USB OTG,
 Bluetooth y BLE: Arduino, ESP32, ELM327, sensores),
 [runik-stream-plugin](https://github.com/nextsigner/runik-stream-plugin) (transmite la pantalla en
-vivo por RTMP, como OBS, y la graba en un .mp4 con voz),
+vivo por RTMP, como OBS, y la graba en un .mp4 con voz; desde la 1.2.0, también solo la ventana de la app),
 [runik-video-plugin](https://github.com/nextsigner/runik-video-plugin) (reproductor de video con mpv:
 más formatos, subtítulos, pistas, M3U8 y cámaras),
 [runik-swe-plugin](https://github.com/nextsigner/runik-swe-plugin) (Swiss Ephemeris: cálculos

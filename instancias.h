@@ -2,6 +2,7 @@
 #define INSTANCIAS_H
 
 #include <QObject>
+#include <QRect>
 #include <QString>
 #include <QVariant>
 
@@ -18,6 +19,8 @@
 //   instancias.cerrar(ranura)          -> cierra esa ranura
 //   instancias.pantallas()             -> [{id, nombre, ancho, alto}] pantallas conectadas
 //   instancias.abrirEnPantalla(param, pantalla, ranura) -> como abrir, en esa pantalla (id)
+//   instancias.pantallaActual()        -> {id, ancho, alto, x, y, w, h, escritorio}: dónde está esta ventana
+//   instancias.abrirEnArea(param, pantalla, x, y, ancho, alto, ranura) -> con ese lugar y tamaño (en un escritorio)
 //
 // Las funciones abrir... devuelven el número de ranura usada (0 si falló).
 // Con ranura = 0 (por defecto) se usa la primera libre; si están todas
@@ -43,7 +46,9 @@ public:
 
     Q_INVOKABLE int abrir(const QString &param, int ranura = 0);
     Q_INVOKABLE int abrirEnPantalla(const QString &param, int pantalla, int ranura = 0);
+    Q_INVOKABLE int abrirEnArea(const QString &param, int pantalla, int x, int y, int ancho, int alto, int ranura = 0);
     Q_INVOKABLE QVariantList pantallas();
+    Q_INVOKABLE QVariantMap pantallaActual();
     // Escritorio: pone las ventanas de esta instancia en la pantalla pedida con -pantalla=N
     void ubicarVentana(QObject *obj);
     Q_INVOKABLE int abrirGit(const QString &url, int ranura = 0);
@@ -54,7 +59,8 @@ public:
 private:
     int elegirRanura();
     int pidDeRanura(int ranura);
-    void lanzar(const QString &param, int ranura, int pantalla);
+    int abrirVentana(const QString &param, int pantalla, int ranura, const QRect &area);
+    void lanzar(const QString &param, int ranura, int pantalla, const QRect &area);
     int m_numero = 1;
     int m_pantallaInicio = -1;
 };

@@ -83,3 +83,18 @@ instancias.abrirEnPantalla("git=https://github.com/nextsigner/movete", id)
   ventana se abre en la normal.
 - Escritorio: `id` es la posición en la lista de pantallas de Qt; la otra instancia se
   lanza con `-pantalla=N` y sus ventanas se centran en esa pantalla.
+
+## Escritorio de Android: lugar y tamaño de la ventana
+
+Desde la v1.12.30.1. En un escritorio (Smart Connect, Ready For, DeX) las ventanas son libres, y se puede abrir otra
+en un lugar y con un tamaño dados. Lo usa Zoolink con Ctrl + P.
+
+```qml
+let p = instancias.pantallaActual()   // {id, ancho, alto, x, y, w, h, escritorio}
+// x, y, w y h: la parte útil, sin la barra de tareas. escritorio: verdadero en una TV, un monitor o una ventana libre
+if (p.escritorio)
+    instancias.abrirEnArea("folder=" + carpeta, p.id, p.x, p.y, Math.round(p.h * 9 / 16), p.h)
+```
+
+Android no deja que una ventana ya abierta se cambie el tamaño sola: por eso se abre otra. Si el equipo no tiene
+ventanas libres, se abre a pantalla completa.

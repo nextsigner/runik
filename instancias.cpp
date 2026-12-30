@@ -170,7 +170,57 @@ void Instancias::ubicarVentana(QObject *obj)
 #endif
 }
 
+// Dónde está esta ventana. x, y, w y h son la parte útil de la pantalla, sin la barra de tareas
+QVariantMap Instancias::pantallaActual()
+{
+    QVariantMap m;
+#ifdef Q_OS_ANDROID
+    QJniEnvironment env;
+    QJniObject ctx = QNativeInterface::QAndroidApplication::context();
+    if (!ctx.isValid())
+        return m;
+    QJniObject t = QJniObject::callStaticObjectMethod(
+        "org/unikode/runik/RunikPantallas", "actual",
+        "(Landroid/content/Context;)Ljava/lang/String;", ctx.object());
+    if (env.checkAndClearExceptions() || !t.isValid())
+        return m;
+    const QStringList c = t.toString().split(QLatin1Char('\t'));
+    if (c.size() < 8)
+        return m;
+    const char *claves[] = {"id", "ancho", "alto", "x", "y", "w", "h"};
+    for (int i = 0; i < 7; ++i)
+        m.insert(QLatin1String(claves[i]), c.at(i).toInt());
+    m.insert(QStringLiteral("escritorio"), c.at(7) == QLatin1String("1"));
+#else
+    QWindow *v = QGuiApplication::focusWindow();
+    QScreen *s = v ? v->screen() : QGuiApplication::primaryScreen();
+    if (!s)
+        return m;
+    const QRect g = s->availableGeometry();
+    m.insert(QStringLiteral("id"), int(QGuiApplication::screens().indexOf(s)));
+    m.insert(QStringLiteral("ancho"), s->size().width());
+    m.insert(QStringLiteral("alto"), s->size().height());
+    m.insert(QStringLiteral("x"), g.x());
+    m.insert(QStringLiteral("y"), g.y());
+    m.insert(QStringLiteral("w"), g.width());
+    m.insert(QStringLiteral("h"), g.height());
+    m.insert(QStringLiteral("escritorio"), true);
+#endif
+    return m;
+}
+
 int Instancias::abrirEnPantalla(const QString &param, int pantalla, int ranura)
+{
+    return abrirVentana(param, pantalla, ranura, QRect());
+}
+
+// En Android, para escritorios con ventanas libres. En GNU/Linux el lugar lo pone la propia app con x, y, width y height.
+int Instancias::abrirEnArea(const QString &param, int pantalla, int x, int y, int ancho, int alto, int ranura)
+{
+    return abrirVentana(param, pantalla, ranura, QRect(x, y, ancho, alto));
+}
+
+int Instancias::abrirVentana(const QString &param, int pantalla, int ranura, const QRect &area)
 {
     if (!param.startsWith(QStringLiteral("folder=")) && !param.startsWith(QStringLiteral("git="))) {
         qWarning() << "[Instancias] Parámetro no válido (usar folder=... o git=...):" << param;
@@ -192,19 +242,19 @@ int Instancias::abrirEnPantalla(const QString &param, int pantalla, int ranura)
     if (pid > 0) {
         qDebug() << "[Instancias] Cerrando la ranura" << ranura << "(pid" << pid << ")";
         ::kill(pid, SIGKILL);
-        QTimer::singleShot(500, this, [this, param, ranura, pantalla]() { lanzar(param, ranura, pantalla); });
+        QTimer::singleShot(500, this, [this, param, ranura, pantalla, area]() { lanzar(param, ranura, pantalla, area); });
         return ranura;
     }
 #endif
-    lanzar(param, ranura, pantalla);
+    lanzar(param, ranura, pantalla, area);
     return ranura;
 }
 
-void Instancias::lanzar(const QString &param, int ranura, int pantalla)
+void Instancias::lanzar(const QString &param, int ranura, int pantalla, const QRect &area)
 {
     qDebug() << "[Instancias] Abriendo en la ranura" << ranura << "pantalla" << pantalla << ":" << param;
 #ifdef Q_OS_ANDROID
-    QNativeInterface::QAndroidApplication::runOnAndroidMainThread([param, ranura, pantalla]() {
+    QNativeInterface::QAndroidApplication::runOnAndroidMainThread([param, ranura, pantalla, area]() {
         QJniEnvironment env;
         QJniObject ctx = QNativeInterface::QAndroidApplication::context();
         if (!ctx.isValid())
@@ -223,19 +273,28 @@ void Instancias::lanzar(const QString &param, int ranura, int pantalla)
                                 QJniObject::fromString(param).object<jstring>());
         // En otra pantalla no hace falta "al lado" (pantalla dividida)
         jint banderas = FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK;
-        if (pantalla < 0)
+        if (pantalla < 0 && area.isEmpty())
             banderas |= FLAG_ACTIVITY_LAUNCH_ADJACENT;
         intent.callObjectMethod("addFlags", "(I)Landroid/content/Intent;", banderas);
-        jboolean enPantalla = QJniObject::callStaticMethod<jboolean>(
-            "org/unikode/runik/RunikPantallas", "iniciar",
-            "(Landroid/content/Context;Landroid/content/Intent;I)Z",
-            ctx.object(), intent.object(), jint(pantalla));
+        jboolean enPantalla;
+        if (area.isEmpty())
+            enPantalla = QJniObject::callStaticMethod<jboolean>(
+                "org/unikode/runik/RunikPantallas", "iniciar",
+                "(Landroid/content/Context;Landroid/content/Intent;I)Z",
+                ctx.object(), intent.object(), jint(pantalla));
+        else
+            enPantalla = QJniObject::callStaticMethod<jboolean>(
+                "org/unikode/runik/RunikPantallas", "iniciarEnArea",
+                "(Landroid/content/Context;Landroid/content/Intent;IIIII)Z",
+                ctx.object(), intent.object(), jint(pantalla), jint(area.x()), jint(area.y()),
+                jint(area.width()), jint(area.height()));
         if (pantalla >= 0 && !enPantalla)
             qWarning() << "[Instancias] La pantalla" << pantalla << "no aceptó la ventana: se abrió en la normal";
         if (env.checkAndClearExceptions())
             qWarning() << "[Instancias] No se pudo abrir la ranura" << ranura;
     });
 #else
+    Q_UNUSED(area)
     QStringList a { QStringLiteral("-runik_param=") + param,
                     QStringLiteral("-instancia=%1").arg(ranura) };
     if (pantalla >= 0)
