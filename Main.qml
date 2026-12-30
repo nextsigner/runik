@@ -93,7 +93,9 @@ Window {
     // Botón del tema: verde Matrix con letras negras
     component BotonVerde: Button{
         id: bv
-        font.pixelSize: app.fs
+        activeFocusOnTab: true
+        Keys.onPressed: (e) => { if(app.esElegir(e))clicked() }
+                font.pixelSize: app.fs
         contentItem: Text{
             text: bv.text
             font: bv.font
@@ -114,7 +116,9 @@ Window {
     // "dibujar" es una función (ctx, ancho, alto) que pinta el ícono en negro.
     component BotonRedondo: Rectangle{
         id: br
-        property string tip: ''
+        activeFocusOnTab: true
+        Keys.onPressed: (e) => { if(app.esElegir(e))br.pulsado() }
+                property string tip: ''
         property var dibujar: function(ctx, w, h){}
         signal pulsado()
         width: app.fs*2.72
@@ -359,6 +363,8 @@ Window {
             spacing: app.fs*0.5
             width: xApp.width*0.5
             anchors.centerIn: parent
+            // El aviso de abajo crece sin mover lo demás
+            anchors.verticalCenterOffset: txtEstadoApp.visible?(txtEstadoApp.height+spacing)*0.5:0
             Text{
                 id: labelAppId
                 text: "Ingresar nombre, url o código de la aplicación:"
@@ -382,6 +388,10 @@ Window {
                 }
                 TextInput{
                     id: tiAppId
+                    activeFocusOnTab: true
+                    // Al entrar queda todo elegido. Espera un poco: el toque pone el cursor después de dar el foco
+                    onActiveFocusChanged: if(activeFocus)tElegirTexto.restart()
+                    Timer{ id: tElegirTexto; interval: 60; onTriggered: if(tiAppId.activeFocus)tiAppId.selectAll() }
                     text: apps.uIdApp//'https://github.com/nextsigner/semitimes-m1'
                     width: xMarcoUrl.width-app.fs*0.8
                     // Las url largas pasan a la línea siguiente y el marco crece
@@ -395,11 +405,11 @@ Window {
                     inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
                     anchors.centerIn: parent
                     Accessible.name: 'Url o código de la aplicación'
-                    // Enter / Return (o "Listo" del teclado de Android): ¿Cargar o Actualizar?
+                    // Enter / Return (o "Listo" del teclado de Android)
                     onAccepted: {
                         if(app.idEscrito()==='')return
                         Qt.inputMethod.hide()
-                        xCargarActualizar.abrir()
+                        app.usarEscrita()
                     }
                 }
             }
@@ -412,7 +422,9 @@ Window {
                     anchors.verticalCenter: parent.verticalCenter
                 }
                 CheckBox{
-                    checked: apps.autoLoad
+                    activeFocusOnTab: true
+                    Keys.onPressed: (e) => { if(app.esElegir(e))toggle() }
+                                        checked: apps.autoLoad
                     onCheckedChanged: apps.autoLoad=checked
                     anchors.verticalCenter: parent.verticalCenter
                     Rectangle{
@@ -429,51 +441,28 @@ Window {
                 BotonVerde{
                     id: btnCargar
                     text: 'Cargar'
+                    enabled: app.appEscrita.existe      // sin carpeta no hay nada para cargar
                     font.pixelSize: app.fs
                     onClicked: {
-                        let url=app.idEscrito()
-                        if(url.indexOf('https:')!==0 && urlDeCodigo(url.trim())!==''){
-                            url=urlDeCodigo(url.trim())
-                        }
-                        if(url.endsWith('/'))url=url.slice(0, -1)
-                        let m0=url.split('/')
-                        let pn=m0[m0.length-1]
-                        unikObj.cProject=pn
-                        let msg=""
-                        let folder=''
-                        if(Qt.platform.os==='android'){
-                            folder=unikObj.getPath(3)+'/runik'
-                        }else{
-                            folder=unikObj.getPath(4)+'/runik'
-                        }
-
-                        /*
-                        let folder='???'
-                        let url='???'
-                        let m0
-                        */
-
-                        let folderQml=folder+'/'+unikObj.cProject+'-main'
-                        if(tiAppId.text.indexOf('https')===0){
-                            m0=tiAppId.text.split('/')
-                            folder=unikObj.getPath(3)+'/runik/'+m0[m0.length-1]+'-main'
-                        }
-                        let mainFile=folderQml+'/main.qml'
-                        if(unikObj.folderExist(folderQml) && unikObj.fileExist(folderQml+'/main.qml')){
-                            if(unikObj.folderExist(folderQml+'/modules')){
-                                unik.addImportPath(folderQml+'/modules')
+                        app.idEscrito()
+                        let a=app.datosDeApp(tiAppId.text)
+                        let msg=''
+                        if(a.existe){
+                            unikObj.cProject=a.nombre
+                            if(unikObj.folderExist(a.carpeta+'/modules')){
+                                unik.addImportPath(a.carpeta+'/modules')
                             }
-                            unikObj.cd(folderQml)
-                            entregarParametros(mainFile)
-                            app.abrirQml(mainFile)
+                            unikObj.cd(a.carpeta)
+                            entregarParametros(a.carpeta+'/main.qml')
+                            app.abrirQml(a.carpeta+'/main.qml')
                             if(tiAppId.text!=='0')setHistorial(tiAppId.text)
                             if(tiAppId.text!=='0' && app.isRunikStart){
                                 apps.uIdApp=tiAppId.text
                             }
                             app.close()
                         }else{
-                            msg='No se ha podido descargar '+tiAppId.text+'\n'
-                            msg='Hay un error en la url o ha fallado la conexión de internet.\n'
+                            msg='Esa aplicación no está descargada en este equipo.'
+                            l(msg)
                         }
                         console.log(msg);
                         statusText.text=msg
@@ -495,48 +484,24 @@ Window {
                 }
                 BotonVerde{
                     id: btnActualizar
-                    text: "Actualizar"
+                    text: app.appEscrita.existe?'Actualizar':'Descargar'
                     font.pixelSize: app.fs
                     onClicked: run()
                     function run(){
                         console.log('btnActualizar.run()...')
                         app.idEscrito()
-                        let urlZipFile
-                        if(tiAppId.text.indexOf('https:')===0 || tiAppId.text==='0'){
-                            let url=tiAppId.text
-                            if(tiAppId.text==='0'){
-                                url="https://github.com/nextsigner/runik-start"
-                            }
-                            urlZipFile=getGitHubZipUrl(url)
-                            let m0=url.split('/')
-                            let pn=m0[m0.length-1]
-                            unikObj.cProject=pn
-                            setHistorial(tiAppId.text)
-                            unikObj.uUrl=url
-                            xDescarga.iniciar(unikObj.cProject)
-                            let descargado=unikObj.downloadGitHubZip(urlZipFile, pn+"_main.zip");
-                            if(descargado){
-                                apps.uIdApp=url
-                            }
-                        }else{
-                            for(var i=0;i<app.uAppsList.length;i++){
-                                let linea=app.uAppsList[i]
-                                if(linea.length>3){
-                                    let args=linea.split(' ')
-                                    if(args[0]===tiAppId.text && tiAppId.text!=='0'){
-                                        unikObj.cProject=args[1]
-                                        urlZipFile=getGitHubZipUrl(args[2])
-                                        statusText.text='Descargando '+urlZipFile
-                                        setHistorial(tiAppId.text)
-                                        unikObj.uUrl=args[2]
-                                        xDescarga.iniciar(unikObj.cProject)
-                                        let descargado = unikObj.downloadGitHubZip(urlZipFile, args[1]+"_main.zip");
-                                        if(descargado){
-                                            apps.uIdApp=tiAppId.text
-                                        }
-                                    }
-                                }
-                            }
+                        let a=app.datosDeApp(tiAppId.text)
+                        if(a.url===''){
+                            l(tiAppId.text===''?'Escribí la dirección o el código de una aplicación.':app.textoDesconocida)
+                            return
+                        }
+                        setHistorial(tiAppId.text)
+                        unikObj.cProject=a.nombre
+                        unikObj.uUrl=a.url
+                        app.anotarBajada(a)
+                        xDescarga.iniciar(a.nombre, a.existe)
+                        if(unikObj.downloadGitHubZip(getGitHubZipUrl(a.url), a.nombre+'_main.zip')){
+                            apps.uIdApp=tiAppId.text==='0'?a.url:tiAppId.text
                         }
                     }
                 }
@@ -547,6 +512,24 @@ Window {
                 font.bold: true
                 anchors.horizontalCenter: parent.horizontalCenter
                 onClicked: xApps.abrir()
+            }
+            // La app escrita: si está en el equipo, si es la última versión y, si no, qué cambió
+            Text{
+                id: txtEstadoApp
+                visible: text!==''
+                text: app.textoEstado()
+                width: app.width-app.fs*2
+                anchors.horizontalCenter: parent.horizontalCenter
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                maximumLineCount: app.apaisado?5:14
+                elide: Text.ElideRight
+                horizontalAlignment: app.estadoApp.cambios.length>0?Text.AlignLeft:Text.AlignHCenter
+                font.pixelSize: app.fs*1.2
+                font.bold: true
+                color: '#ffffff'
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
             Row{
                 spacing: app.fs*0.5
@@ -570,6 +553,7 @@ Window {
                         l('Archivos pre existentes: '+(''+archivos).split(',').join('\n'))
                         l('Carpeta eliminada: '+(unikObj.deleteFolder(folder)?'SI':'NO'))
                         l('Archivos existentes: '+unikObj.getFileList(folder, '*'))
+                        app.revDisco++
                     }
                 }
             }
@@ -805,8 +789,10 @@ Window {
         // true mientras se espera el resultado de una descarga (evita procesar
         // dos veces un mismo error de red)
         property bool enCurso: false
-        function iniciar(id){
+        property bool actualiza: false     // ya había una copia
+        function iniciar(id, habia){
             appId=id
+            actualiza=habia===true
             enCurso=true
             recibido=0
             total=0
@@ -839,7 +825,7 @@ Window {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
-                    text: (xDescarga.descomprimiendo?'Descomprimiendo ':'Descargando ')+xDescarga.appId
+                    text: (xDescarga.descomprimiendo?'Descomprimiendo ':(xDescarga.actualiza?'Actualizando ':'Descargando '))+xDescarga.appId
                     font.pixelSize: app.fs*1.4
                     font.bold: true
                     color: app.cVerde
@@ -969,6 +955,7 @@ Window {
                         console.log('mainFile: '+mainFile)
                         console.log(msg)
                         statusText.text=msg
+                        app.guardarBajada(unikObj.cProject)
                         cargarCarpetaApp(folderQml)
                     }else{
                         msg=descomprimido?"Error! El archivo descargado no tiene main.qml.":"Error! No se ha descomprimido el arhivo!"
@@ -1101,7 +1088,7 @@ Window {
             carpeta=folderQml
             hayAnterior=unikObj.fileExist(folderQml+'/main.qml')
             abierto=true
-            let t='Falló la actualización de '+id+'. '
+            let t='Falló la '+(hayAnterior?'actualización':'descarga')+' de '+id+'. '
                  +(hayAnterior?'Hay una versión anterior. ¿Querés abrirla?':'No hay una versión anterior para abrir.')
             // En el modo para no videntes habla guiNV
             if(!app.nv && typeof accesibilidad!=='undefined' && accesibilidad.talkback)accesibilidad.anunciar(t)
@@ -1124,7 +1111,7 @@ Window {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
-                    text: '⚠ Falló la actualización de '+xFalloDescarga.appId
+                    text: '⚠ Falló la '+(xFalloDescarga.hayAnterior?'actualización':'descarga')+' de '+xFalloDescarga.appId
                     font.pixelSize: app.fs*1.4
                     font.bold: true
                     color: '#ff5252'
@@ -1606,7 +1593,11 @@ Window {
         engine.load(archivo)
     }
     onVisibleChanged: {
-        if(visible)app.qmlAbierto=false
+        if(visible){
+            app.qmlAbierto=false
+            app.claveRevisada=''       // al volver de una app se revisa de nuevo
+            app.revDisco++
+        }
         guiNV.pedirDedo()
     }
 
@@ -1644,7 +1635,9 @@ Window {
         anchors.topMargin: app.fs*0.5+areaSegura.arriba
         Item{
             id: btnMenu
-            width: app.fs*2.4
+            activeFocusOnTab: true
+            Keys.onPressed: (e) => { if(app.esElegir(e))xMenu.visible=!xMenu.visible }
+                        width: app.fs*2.4
             height: width
             anchors.verticalCenter: parent.verticalCenter
             Accessible.role: Accessible.Button
@@ -1845,9 +1838,19 @@ Window {
         anchors.fill: parent
         color: Qt.rgba(0, 0, 0, 0.8)
         focus: visible
+        property bool movida: false      // ya eligió con las flechas o el mouse
         function abrir(){
-            opcion=1
+            movida=false
+            sugerir()
             visible=true
+            forceActiveFocus()
+            app.revisarEscrita()
+        }
+        // Si ya es la última versión propone Cargar; si no, Actualizar
+        function sugerir(){ if(!movida)opcion=app.estadoApp.que==='aldia'?0:1 }
+        function marcar(n){
+            movida=true
+            opcion=n
             forceActiveFocus()
         }
         function cerrar(){
@@ -1862,8 +1865,8 @@ Window {
                 btnActualizar.run()
             }
         }
-        Keys.onLeftPressed: opcion=0
-        Keys.onRightPressed: opcion=1
+        Keys.onLeftPressed: marcar(0)
+        Keys.onRightPressed: marcar(1)
         Keys.onReturnPressed: elegir(opcion)
         Keys.onEnterPressed: elegir(opcion)
         MouseArea{
@@ -1916,11 +1919,26 @@ Window {
                                 text: modelData
                                 width: app.fs*7
                                 anchors.centerIn: parent
-                                onHoveredChanged: if(hovered)xCargarActualizar.opcion=index
+                                onHoveredChanged: if(hovered){ xCargarActualizar.movida=true; xCargarActualizar.opcion=index }
+                                onActiveFocusChanged: if(activeFocus){ xCargarActualizar.movida=true; xCargarActualizar.opcion=index }
                                 onClicked: xCargarActualizar.elegir(index)
                             }
                         }
                     }
+                }
+                Text{
+                    visible: text!==''
+                    text: app.textoEstado()
+                    width: app.width-app.fs*6
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: app.apaisado?8:16
+                    elide: Text.ElideRight
+                    horizontalAlignment: app.estadoApp.cambios.length>0?Text.AlignLeft:Text.AlignHCenter
+                    font.pixelSize: app.fs*1.2
+                    font.bold: true
+                    color: '#ffffff'
+                    anchors.horizontalCenter: parent.horizontalCenter
                 }
                 Text{
                     text: 'Cargar: abre la copia descargada.  Actualizar: la baja de nuevo de GitHub.'
@@ -2161,8 +2179,7 @@ Window {
         function elegir(url){
             visible=false
             tiAppId.text=url
-            if(unikObj.fileExist(guiNV.carpetaDe(url)+'/main.qml'))xCargarActualizar.abrir()
-            else btnActualizar.run()
+            app.usarEscrita()
         }
         MouseArea{anchors.fill: parent}
         Text{
@@ -2201,6 +2218,8 @@ Window {
             anchors.rightMargin: app.fs
             delegate: Rectangle{
                 id: xItemApp
+                activeFocusOnTab: !esTitulo
+                Keys.onPressed: (e) => { if(app.esElegir(e))xApps.elegir(modelData.url) }
                 required property var modelData
                 readonly property bool esTitulo: modelData.titulo!==undefined
                 width: lvApps.width
@@ -2333,7 +2352,9 @@ Window {
             id: compLv
             Rectangle{
                 id: xItemLv
-                // Nombre corto: lo último de la url (o el código de la app)
+                activeFocusOnTab: true
+                Keys.onPressed: (e) => { if(app.esElegir(e))xItemLv.elegir() }
+                                // Nombre corto: lo último de la url (o el código de la app)
                 property string nombre: {
                     let d=(''+dato).trim()
                     if(d.endsWith('/'))d=d.slice(0, -1)
@@ -2395,7 +2416,9 @@ Window {
                 // Botón para borrar del historial
                 Rectangle{
                     id: btnBorrar
-                    width: app.fs*2
+                    activeFocusOnTab: true
+                    Keys.onPressed: (e) => { if(app.esElegir(e))delHistorial(dato) }
+                                        width: app.fs*2
                     height: width
                     radius: width*0.5
                     color: maBorrar.pressed?Qt.darker(app.cVerde, 1.5):app.cVerde
@@ -2459,10 +2482,12 @@ Window {
                +'por ejemplo <i>https://github.com/nextsigner/zoolar</i>, o el código de una app de la lista de Runik. '
                +'También podés tocar <b>Apps disponibles</b> y elegir una de la lista: si no está en el teléfono, se descarga y se abre.<br><br>'
                +'<b>2. Abrirla</b><br>'
+               +'• <b>Descargar</b>: aparece si la app todavía no está en el equipo. La baja de GitHub y la abre.<br>'
                +'• <b>Actualizar</b>: descarga la última versión desde GitHub y la abre. Mientras descarga se ve una ventana con el progreso.<br>'
                +'• <b>Cargar</b>: abre la copia que ya está descargada en el teléfono, sin usar internet.<br>'
                +'• <b>Otra ventana</b>: abre la app en otra ventana de Runik, para tener hasta 3 apps a la vez. '
-               +'Si el teléfono no las pone una al lado de la otra, usá el botón de apps recientes de Android para dividir la pantalla.<br><br>'
+               +'Si el teléfono no las pone una al lado de la otra, usá el botón de apps recientes de Android para dividir la pantalla.<br>'
+               +'Si la app ya está en el equipo, debajo de los botones dice si es la última versión y, si no, cuáles son los cambios.<br><br>'
                +'<b>3. Botones de la derecha</b><br>'
                +'• <b>Apagar</b>: cierra esta ventana de Runik. Las otras ventanas siguen abiertas.<br>'
                +'• <b>Historial</b> (el reloj): muestra las apps que usaste, la última primero. Tocá una para elegirla, o la ✕ para borrarla de la lista.<br>'
@@ -2472,6 +2497,8 @@ Window {
                +'• <b>Ajustes</b>: cambiar el tamaño del texto y borrar la copia descargada (caché) de una app.<br>'
                +'• <b>¿Cómo usar Runik?</b>: abre la ayuda completa (modo básico, modo avanzado y novedades).<br>'
                +'• <b>Acerca de</b>, <b>Contacto</b> y <b>Términos y condiciones</b>.<br><br>'
+               +'<b>Con teclado</b><br>'
+               +'<b>Tab</b> pasa de un componente al otro y <b>Shift+Tab</b> vuelve. <b>Enter</b> elige. <b>Escape</b> sale del campo de texto, o pregunta si querés cerrar Runik.<br><br>'
                +'<b>5. En la TV</b><br>'
                +'Con el celular espejado en la TV (por ejemplo con Roku y Smart Connect), acostá el teléfono: '
                +'Runik achica los componentes para que entren bien en la pantalla grande.<br><br>'
@@ -2662,7 +2689,10 @@ Window {
             }
             Rectangle{
                 id: btnNoVidenteSi
-                width: parent.width
+                activeFocusOnTab: true
+                Keys.onPressed: (e) => { if(app.esElegir(e))xNoVidente.elegir(true) }
+                onActiveFocusChanged: if(activeFocus)xNoVidente.hablar(Accessible.name)
+                                width: parent.width
                 height: (parent.height-txtNoVidentePregunta.height-parent.spacing*2)/2
                 color: 'black'
                 border.width: app.fs*0.2
@@ -2684,7 +2714,10 @@ Window {
             }
             Rectangle{
                 id: btnNoVidenteNo
-                width: parent.width
+                activeFocusOnTab: true
+                Keys.onPressed: (e) => { if(app.esElegir(e))xNoVidente.elegir(false) }
+                onActiveFocusChanged: if(activeFocus)xNoVidente.hablar(Accessible.name)
+                                width: parent.width
                 height: btnNoVidenteSi.height
                 color: 'black'
                 border.width: app.fs*0.2
@@ -2804,6 +2837,7 @@ Window {
             }
             Rectangle{
                 id: btnCancelarAuto
+                activeFocusOnTab: true
                 width: parent.width
                 height: app.fs*6
                 color: maCancelarAuto.pressed?'#303030':'black'
@@ -2870,6 +2904,7 @@ Window {
                 radius: app.fs*0.5
                 TextInput{
                     id: tiNombre
+                    activeFocusOnTab: true
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.margins: app.fs*0.7
@@ -2897,7 +2932,9 @@ Window {
                 model: ['GUARDAR', 'Ahora no']
                 Rectangle{
                     id: btnNombre
-                    function elegir(){
+                    activeFocusOnTab: true
+                    Keys.onPressed: (e) => { if(app.esElegir(e))btnNombre.elegir() }
+                                        function elegir(){
                         if(index===0)xNombreUsuario.guardar()
                         else app.terminarNombre('', false)
                     }
@@ -2956,7 +2993,8 @@ Window {
         // Los Settings de actualizador.cpp. Sin "dia", vuelve a consultar aunque ya lo haya hecho hoy
         Settings{ id: cfgActualizador; category: 'actualizador' }
         function buscar(){
-            if(visible || app.revisandoVersion)return
+            if(visible)return
+            if(xAutoAbrir.abierto)xAutoAbrir.cancelar()
             // Una descarga ya empezada, o lista para instalar
             if(estado!==''){
                 visible=true
@@ -3021,6 +3059,7 @@ Window {
                 tTopeBusqueda.stop()
                 visible=false
                 consulta=''
+                app.seguirInicio()     // si F5 llegó mientras Runik arrancaba
                 if(o==='Página de descargas')Qt.openUrlExternally(app.urlReleasesRunik+'/latest')
                 if(o==='Probar de nuevo')buscar()
                 return
@@ -3081,6 +3120,9 @@ Window {
                 model: xVersion.opciones
                 Rectangle{
                     property string nombre: modelData
+                    activeFocusOnTab: true
+                    Keys.onPressed: (e) => { if(app.esElegir(e))xVersion.elegir(nombre) }
+                    onActiveFocusChanged: if(activeFocus && xVersion.explorar)xVersion.hablar(nombre)
                     width: colVersion.width
                     height: (colVersion.height*0.6-colVersion.spacing*repVersion.count)/Math.max(2, repVersion.count)
                     color: 'black'
@@ -3257,6 +3299,7 @@ Window {
         function elegirApp(u, desde){
             url=u
             origen=desde
+            tiAppId.text=limpiar(u)      // así se revisa si hay una versión nueva
             ir('app')
         }
         function abrirActualizando(u){
@@ -3344,7 +3387,7 @@ Window {
             if(vista==='espera')return {texto: 'Iniciando Runik. Un momento.', opciones: o}
             if(vista==='descarga'){
                 let p=xDescarga.total>0?Math.floor(xDescarga.recibido*100/xDescarga.total)+' por ciento':''
-                return {texto: (xDescarga.descomprimiendo?'Preparando ':'Descargando ')+xDescarga.appId+'. '+(p===''?'Un momento.':p), opciones: o}
+                return {texto: (xDescarga.descomprimiendo?'Preparando ':(xDescarga.actualiza?'Actualizando ':'Descargando '))+xDescarga.appId+'. '+(p===''?'Un momento.':p), opciones: o}
             }
             if(vista==='icono')return {texto: 'Creando el ícono. Un momento.', opciones: o}
             if(vista==='pantallas'){
@@ -3419,12 +3462,14 @@ Window {
                     mas('Borrar la copia del teléfono', a('borrar'))
                 }
                 if(origen==='historial')mas('Quitar del historial', function(){ quitarDelHistorial(u) })
-                return {texto: nombreDe(u), opciones: o, volver: a(origen)}
+                let estado=app.estadoApp.que==='nueva' || app.estadoApp.que==='aldia'?'. '+app.textoEstado():''
+                return {texto: nombreDe(u)+estado, opciones: o, volver: a(origen)}
             }
             if(vista==='borrar'){
                 let u=url
                 mas('Sí, borrar', function(){
                     let ok=unikObj.deleteFolder(carpetaDe(u))
+                    app.revDisco++
                     pagina='inicio'
                     tAvisoNV.decirDespues(ok?'Copia borrada.':'No se pudo borrar.')
                 })
@@ -3678,11 +3723,183 @@ Window {
     Shortcut{
         sequence: 'F5'
         autoRepeat: false
-        enabled: app.visible && !app.qmlAbierto && !app.eligiendoGui && !app.revisandoVersion && !app.revisandoUsuario && !app.pidiendoNombre && !xDescarga.abierto && !xNoVidente.visible && !(xTerminos.abierto && xTerminos.modoAceptar)
+        enabled: app.visible && !app.qmlAbierto && !xInicio.visible && !xDescarga.abierto && !xNoVidente.visible && !(xTerminos.abierto && xTerminos.modoAceptar)
         onActivated: {
             xMenu.visible=false
             xVersion.buscar()
         }
+    }
+    // ---------- Teclado: Tab y Shift+Tab pasan de un componente al otro, Enter o espacio elige ----------
+    // Solo dentro de lo que está abierto (un diálogo, el menú, la pantalla principal). Entra todo lo que tenga
+    // activeFocusOnTab, de arriba abajo.
+    property Item itemTab: null      // al que se llegó con Tab: lleva el marco blanco
+    function esElegir(e){
+        if(e.key!==Qt.Key_Return && e.key!==Qt.Key_Enter && e.key!==Qt.Key_Space)return false
+        e.accepted=true
+        return !e.isAutoRepeat
+    }
+    function panelAbierto(){
+        let p=[xNoVidente, xVersion, xCerrar, xElegirPantalla, xFalloDescarga, xLog, xDescarga, xCargarActualizar, xNombreUsuario,
+               xAutoAbrir, xTerminos, xAjustes, xApps, xHistorial, xAcercaDe, xComoSeUsa, xContacto, xMenu]
+        for(let i=0;i<p.length;i++){
+            if(p[i].visible)return p[i]
+        }
+        return null
+    }
+    function enfocables(item, r){
+        let h=[]
+        for(let i=0;i<item.children.length;i++){
+            if(item.children[i].visible && item.children[i].enabled)h.push(item.children[i])
+        }
+        h.sort(function(a, b){ return Math.abs(a.y-b.y)>1?a.y-b.y:a.x-b.x })
+        h.forEach(function(x){
+            if(x.activeFocusOnTab)r.push(x)
+            enfocables(x, r)
+        })
+        return r
+    }
+    function moverFoco(n){
+        if(guiNV.activa){
+            if(entradaNV.activeFocus)guiNV.forceActiveFocus()
+            let total=guiNV.filas.length+1
+            guiNV.tocar(guiNV.marcada<0?(n>0?0:total-1):(guiNV.marcada+n+total)%total)
+            return
+        }
+        let panel=panelAbierto()
+        if(panel===xCargarActualizar){
+            xCargarActualizar.marcar(1-xCargarActualizar.opcion)
+            return
+        }
+        let L=enfocables(panel?panel:app.contentItem, [])
+        if(L.length===0)return
+        let i=L.indexOf(app.activeFocusItem)
+        if(i>=0)enfocar(L[(i+n+L.length)%L.length])
+        else if(!panel)enfocar(n>0?tiAppId:btnApps)
+        else enfocar(L[n>0?0:L.length-1])
+    }
+    function enfocar(item){
+        app.itemTab=item
+        item.forceActiveFocus(Qt.TabFocusReason)
+        // Si está en una lista, que quede a la vista
+        for(let p=item.parent;p;p=p.parent){
+            if(p.contentY===undefined || p.contentItem===undefined || p.contentHeight===undefined)continue
+            let y=item.mapToItem(p.contentItem, 0, 0).y
+            let c=p.contentY
+            if(y+item.height>c+p.height)c=y+item.height-p.height+app.fs*0.3
+            if(y<c)c=y-app.fs*0.3
+            // originY: en un ListView el comienzo puede no ser 0
+            let o=p.originY||0
+            p.contentY=Math.max(o, Math.min(c, o+Math.max(0, p.contentHeight-p.height)))
+            break
+        }
+    }
+    function soltarFoco(){
+        Qt.inputMethod.hide()
+        tiAppId.deselect()
+        tiAppId.focus=false
+    }
+    Rectangle{
+        id: xFoco
+        parent: app.itemTab?app.itemTab:app.contentItem
+        visible: app.itemTab!==null && app.activeFocusItem===app.itemTab && app.itemTab!==tiAppId
+        z: 100
+        anchors.fill: parent
+        anchors.margins: -app.fs*0.25
+        color: 'transparent'
+        border.width: Math.max(3, app.fs*0.25)
+        border.color: '#ffffff'
+        radius: app.fs*0.4
+    }
+    Shortcut{
+        sequence: 'Tab'
+        enabled: app.visible && !app.qmlAbierto && !xInicio.visible
+        onActivated: app.moverFoco(1)
+    }
+    Shortcut{
+        sequence: 'Shift+Tab'
+        enabled: app.visible && !app.qmlAbierto && !xInicio.visible
+        onActivated: app.moverFoco(-1)
+    }
+    // Escape en la pantalla principal (en guiNV se confirma haciendo Atrás dos veces)
+    Rectangle{
+        id: xCerrar
+        visible: false
+        z: 56
+        color: 'black'
+        anchors.fill: parent
+        function abrir(){
+            visible=true
+            app.enfocar(repCerrar.itemAt(0))
+            if(typeof accesibilidad!=='undefined' && accesibilidad.talkback)accesibilidad.anunciar(txtCerrar.text)
+        }
+        function elegir(n){
+            if(n===0)Qt.quit()
+            else visible=false
+        }
+        MouseArea{anchors.fill: parent}
+        Column{
+            width: parent.width-app.fs*2-areaSegura.izquierda-areaSegura.derecha
+            spacing: app.fs*1.5
+            anchors.centerIn: parent
+            Text{
+                id: txtCerrar
+                width: parent.width
+                text: '¿Querés cerrar Runik?'
+                color: 'white'
+                font.pixelSize: app.fs*2.6
+                font.bold: true
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
+            }
+            Repeater{
+                id: repCerrar
+                model: ['Sí, cerrar', 'No, seguir en Runik']
+                Rectangle{
+                    width: parent?parent.width:0
+                    height: app.fs*5
+                    color: activeFocus?'white':'black'
+                    border.width: app.fs*0.2
+                    border.color: 'white'
+                    radius: app.fs*0.5
+                    activeFocusOnTab: true
+                    Keys.onPressed: (e) => {
+                        if([Qt.Key_Up, Qt.Key_Down, Qt.Key_Left, Qt.Key_Right].indexOf(e.key)>=0){
+                            e.accepted=true
+                            app.moverFoco(1)
+                        }else if(app.esElegir(e))xCerrar.elegir(index)
+                    }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData
+                    Accessible.focusable: true
+                    Accessible.onPressAction: xCerrar.elegir(index)
+                    Text{
+                        anchors.centerIn: parent
+                        text: modelData
+                        color: parent.activeFocus?'black':'white'
+                        font.pixelSize: app.fs*2.2
+                        font.bold: true
+                        Accessible.ignored: true
+                    }
+                    MouseArea{
+                        anchors.fill: parent
+                        onClicked: xCerrar.elegir(index)
+                    }
+                }
+            }
+        }
+    }
+    // Qué pantalla de Runik está abierta: si una novedad no aparece, acá se ve si ya se descargó
+    Text{
+        visible: !app.nv
+        text: 'Pantalla de Runik '+app.versionGui
+        color: '#ffffff'
+        font.pixelSize: app.fs
+        font.bold: true
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: app.fs*0.5+areaSegura.abajo
     }
     Shortcut{
         sequence: 'Esc'
@@ -3693,8 +3910,21 @@ Window {
                 xVersion.elegir(xVersion.opcionAtras)
                 return
             }
+            if(xCerrar.visible){
+                xCerrar.elegir(1)
+                return
+            }
             if(app.nv){
                 guiNV.atras()
+                return
+            }
+            if(xElegirPantalla.visible){
+                xElegirPantalla.abierto=false
+                return
+            }
+            if(xFalloDescarga.visible){
+                xFalloDescarga.abierto=false
+                app.abriendoAyuda=false
                 return
             }
             if(app.pidiendoNombre){
@@ -3747,7 +3977,8 @@ Window {
                 xHistorial.visible=false
                 return
             }
-            Qt.quit()
+            if(tiAppId.activeFocus)app.soltarFoco()
+            else xCerrar.abrir()
         }
     }
 
@@ -4023,6 +4254,241 @@ Window {
         if(tiAppId.text!==t)tiAppId.text=t
         return t
     }
+    // ---------- La app escrita en el campo de texto: ¿está en el equipo?, ¿es la última versión? ----------
+    // Ver ACTUALIZAR.md, "Versión de cada aplicación"
+    property int revDisco: 0       // cambia cuando se baja o se borra una app: se vuelve a mirar la carpeta
+    readonly property var appEscrita: app.revDisco>=0?datosDeApp(tiAppId.text):null
+    readonly property string textoDesconocida: 'No conozco esa aplicación. Escribí su dirección de GitHub o un código de Apps disponibles.'
+    // t: dirección, código o nombre. url '' si no se sabe de dónde bajarla
+    function datosDeApp(t){
+        t=sinEspacios(t)
+        let r={url: '', nombre: '', carpeta: '', existe: false}
+        let u=t==='0'?app.urlRunikStart:(/^https?:/i.test(t)?t:urlDeCodigo(t))
+        if(u===''){
+            let l=app.uAppsList.map(function(x){ return x.split(' ') }).filter(function(x){ return x.length>2 && x[1]===t })
+            if(l.length>0)u=l[0][2].trim()
+        }
+        u=u.replace(/\/+$/, '').replace(/\.git$/i, '')
+        if(getGitHubZipUrl(u)!=='')r.url=u
+        else if(t==='' || t.indexOf('/')>=0)return r
+        r.nombre=r.url===''?t:u.substring(u.lastIndexOf('/')+1)
+        r.carpeta=carpetaRunik()+'/'+r.nombre+'-main'
+        r.existe=unikObj.fileExist(r.carpeta+'/main.qml')
+        return r
+    }
+    // Enter en el campo, o una app elegida de la lista: solo se pregunta si hay una copia para cargar
+    function usarEscrita(){
+        let a=datosDeApp(tiAppId.text)
+        if(a.existe && a.url!=='')xCargarActualizar.abrir()
+        else if(a.existe)btnCargar.clicked()
+        else btnActualizar.run()
+    }
+    // que: '' nada para decir, 'desconocida', 'falta' (no está en el equipo), 'buscando', 'aldia', 'nueva', 'falla'
+    // cambios: [{sha, fecha, texto}]. exacto: son justo los que faltan (si no, los últimos)
+    property var estadoApp: ({que: '', cambios: [], exacto: false})
+    property string claveRevisada: ''
+    function ponerEstadoApp(que, cambios, exacto){ app.estadoApp={que: que, cambios: cambios||[], exacto: exacto===true} }
+    function claveApp(a){ return a.nombre+' '+a.url+' '+a.existe }
+    onAppEscritaChanged: {
+        // Con algo a medio escribir la clave no cambia: ahí siempre se espera de nuevo
+        if(appEscrita.nombre!=='' && claveApp(appEscrita)===claveRevisada)return
+        claveRevisada=''
+        ponerEstadoApp('')
+        tRevisarApp.restart()
+    }
+    onEstadoAppChanged: {
+        if(xCargarActualizar.visible)xCargarActualizar.sugerir()
+        if(guiNV.activa && guiNV.vista==='app' && estadoApp.que==='nueva')guiNV.hablar(textoEstado())
+    }
+    Timer{
+        id: tRevisarApp
+        interval: 900         // cuando se deja de escribir
+        onTriggered: app.revisarEscrita()
+    }
+    function revisarEscrita(){
+        if(app.delegado || app.qmlAbierto || !app.visible)return
+        if(app.eligiendoGui || app.bajandoGui || app.revisandoVersion || app.leyendoListas){
+            tRevisarApp.restart()
+            return
+        }
+        let a=datosDeApp(tiAppId.text)
+        let clave=claveApp(a)
+        if(clave===app.claveRevisada)return
+        tRevisarApp.stop()
+        app.claveRevisada=clave
+        if(tiAppId.text.trim()===''){
+            ponerEstadoApp('')
+        }else if(!a.existe){
+            ponerEstadoApp(a.url===''?'desconocida':'falta')
+        }else if(a.url===''){
+            ponerEstadoApp('')
+        }else{
+            ponerEstadoApp('buscando')
+            revisarApp(a, function(que, cambios, exacto){
+                if(app.claveRevisada===clave)ponerEstadoApp(que, cambios, exacto)
+            })
+        }
+    }
+    function textoEstado(){
+        let e=app.estadoApp
+        if(e.que==='desconocida')return app.textoDesconocida
+        if(e.que==='falta')return 'No está en este equipo. Con Descargar se baja y se abre.'
+        if(e.que==='buscando')return 'Está en este equipo. Buscando si hay una versión nueva…'
+        if(e.que==='aldia')return 'Está en este equipo y es la última versión.'
+        if(e.que==='falla')return 'Está en este equipo. No se pudo comprobar si hay una versión nueva.'
+        if(e.que!=='nueva')return ''
+        let t='Hay una versión nueva. '+(e.exacto?(e.cambios.length===1?'Este es el cambio:':'Estos son los cambios:'):'Últimos cambios:')
+        t+=e.cambios.slice(0, 5).map(function(c){ return '\n• '+c.fecha+': '+c.texto }).join('')
+        return t+(e.cambios.length>5?'\nY '+(e.cambios.length-5)+' más.':'')
+    }
+    // Qué versión hay en cada carpeta: {carpeta: sha del commit}. Lo anota Runik al descargar.
+    Settings{ id: cfgVersiones; category: 'versiones-apps' }
+    function shaGuardado(nombre){ return ''+(cfgVersiones.value(nombre, '')||'') }
+    function guardarSha(nombre, sha){
+        cfgVersiones.setValue(nombre, sha)
+        cfgVersiones.sync()
+    }
+    property var bajada: ({nombre: '', sha: ''})
+    function anotarBajada(a){
+        let b={nombre: a.nombre, sha: ''}
+        app.bajada=b
+        pedirCommits(a.url, function(lista){ if(lista && lista.length>0)b.sha=lista[0].sha })
+    }
+    // Si GitHub todavía no contestó queda vacío, y la próxima vez se comparan los archivos
+    function guardarBajada(nombre){ guardarSha(nombre, app.bajada.nombre===nombre?app.bajada.sha:'') }
+    // Los últimos 30 commits de main, del más nuevo al más viejo, o null. GitHub da 60 consultas por hora:
+    // la respuesta sirve por 2 minutos
+    property var commitsLeidos: ({})
+    function pedirCommits(url, luego){
+        let k=url.toLowerCase()
+        let c=app.commitsLeidos[k]
+        if(c && Date.now()-c.t<120000){
+            luego(c.lista)
+            return
+        }
+        fetchAppsList('https://api.github.com/repos/'+url.split('/').slice(3, 5).join('/')+'/commits?sha=main&per_page=30', function(ok, datos){
+            let lista=ok?commitsDe(datos):null
+            if(lista)app.commitsLeidos[k]={t: Date.now(), lista: lista}
+            luego(lista)
+        })
+    }
+    function commitsDe(datos){
+        try{
+            return JSON.parse(datos).map(function(c){
+                let f=(''+c.commit.committer.date).substring(0, 10).split('-')
+                let t=(''+c.commit.message).split('\n')[0].trim()
+                return {sha: c.sha, fecha: f[2]+'/'+f[1], texto: t.length>140?t.substring(0, 140)+'…':t}
+            })
+        }catch(e){
+            console.log('No se entienden los cambios que mandó GitHub: '+e)
+            return null
+        }
+    }
+    // luego(que, cambios, exacto)
+    function revisarApp(a, luego){
+        pedirCommits(a.url, function(lista){
+            if(!lista || lista.length===0){
+                luego('falla')
+                return
+            }
+            let sha=shaGuardado(a.nombre)
+            let i=lista.findIndex(function(c){ return c.sha===sha })
+            if(i===0){
+                luego('aldia')
+            }else if(i>0){
+                luego('nueva', lista.slice(0, i), true)
+            }else{
+                // Descargada antes de que Runik anotara la versión: se comparan los archivos
+                compararCarpeta(a, lista[0].sha, function(igual){
+                    if(igual===null){
+                        luego('falla')
+                        return
+                    }
+                    if(igual)guardarSha(a.nombre, lista[0].sha)
+                    luego(igual?'aldia':'nueva', igual?[]:lista.slice(0, 5))
+                })
+            }
+        })
+    }
+    // ¿La carpeta es igual al commit? true, false o null si no se pudo saber. Compara los archivos de texto con la
+    // firma que les pone git, de a uno para que la pantalla no se trabe. Los .json no: las apps guardan datos ahí.
+    function compararCarpeta(a, sha, luego){
+        fetchAppsList('https://api.github.com/repos/'+a.url.split('/').slice(3, 5).join('/')+'/git/trees/'+sha+'?recursive=1', function(ok, datos){
+            let cola=ok?archivosParaComparar(datos):null
+            if(!cola || cola.length===0){
+                luego(null)
+                return
+            }
+            tComparar.stop()
+            tComparar.carpeta=a.carpeta
+            tComparar.cola=cola
+            tComparar.luego=luego
+            tComparar.start()
+        })
+    }
+    function archivosParaComparar(datos){
+        try{
+            let total=0
+            return JSON.parse(datos).tree.filter(function(x){
+                return x.type==='blob' && x.size<200000 && (/\.(qml|js|mjs|txt|md)$/i.test(x.path) || x.path==='version')
+            }).sort(function(x, y){
+                return x.path==='main.qml'?-1:(y.path==='main.qml'?1:x.size-y.size)
+            }).filter(function(x){ return (total+=x.size)<400000 })
+        }catch(e){ return null }
+    }
+    Timer{
+        id: tComparar
+        property string carpeta: ''
+        property var cola: []
+        property var luego: null
+        interval: 5
+        repeat: true
+        onTriggered: {
+            let x=cola.shift()
+            if(x && app.archivoIgual(carpeta+'/'+x.path, x.sha))return
+            stop()
+            luego(!x)
+        }
+    }
+    function archivoIgual(archivo, sha){
+        if(!unikObj.fileExist(archivo))return false
+        let t=''+unikObj.getFile(archivo)
+        return shaGit(t)===sha || shaGit(t.replace(/\n/g, '\r\n'))===sha      // getFile() saca los \r
+    }
+    // SHA-1 como lo calcula git para un archivo ("blob <bytes>\0" y el contenido)
+    function shaGit(texto){
+        let s=unescape(encodeURIComponent(texto))
+        s='blob '+s.length+'\0'+s
+        let n=s.length
+        let w=new Int32Array(80)
+        let h0=0x67452301, h1=0xEFCDAB89|0, h2=0x98BADCFE|0, h3=0x10325476, h4=0xC3D2E1F0|0
+        let bloques=((n+8)>>6)+1
+        let octeto=function(p){
+            if(p<n)return s.charCodeAt(p)
+            if(p===n)return 0x80
+            let resto=bloques*64-1-p
+            return resto<4?((n*8)>>>(resto*8))&255:0
+        }
+        for(let b=0;b<bloques;b++){
+            for(let i=0;i<16;i++){
+                let p=b*64+i*4
+                w[i]=(octeto(p)<<24)|(octeto(p+1)<<16)|(octeto(p+2)<<8)|octeto(p+3)
+            }
+            for(let i=16;i<80;i++){
+                let x=w[i-3]^w[i-8]^w[i-14]^w[i-16]
+                w[i]=(x<<1)|(x>>>31)
+            }
+            let a=h0, bb=h1, c=h2, d=h3, e=h4
+            for(let i=0;i<80;i++){
+                let f=i<20?((bb&c)|(~bb&d)):(i<40?(bb^c^d):(i<60?((bb&c)|(bb&d)|(c&d)):(bb^c^d)))
+                let k=i<20?0x5A827999:(i<40?0x6ED9EBA1:(i<60?0x8F1BBCDC:0xCA62C1D6))
+                let t=(((a<<5)|(a>>>27))+f+e+k+w[i])|0
+                e=d; d=c; c=(bb<<30)|(bb>>>2); bb=a; a=t
+            }
+            h0=(h0+a)|0; h1=(h1+bb)|0; h2=(h2+c)|0; h3=(h3+d)|0; h4=(h4+e)|0
+        }
+        return [h0, h1, h2, h3, h4].map(function(x){ return (x>>>0).toString(16).padStart(8, '0') }).join('')
+    }
     // Url de una app a partir de su código (id) de la lista; '' si no está.
     function urlDeCodigo(codigo){
         for(var i=0;i<app.uAppsList.length;i++){
@@ -4037,7 +4503,7 @@ Window {
         if(app.autoCargada)return
         app.autoCargada=true
         // Mientras tanto se pudo haber abierto un enlace
-        if(app.qmlAbierto || xDescarga.enCurso)return
+        if(app.qmlAbierto || xDescarga.enCurso || xVersion.visible)return
         if(!apps.autoLoad || Qt.application.arguments.indexOf('-dev')>=0 || tiAppId.text.trim()==='')return
         // Antes de abrirla avisa y espera, por si se quiere cancelar
         if(app.nv)guiNV.ofrecerUltima()

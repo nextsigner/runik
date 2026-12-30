@@ -14,7 +14,8 @@ Sin internet no avisa nada, y prueba de nuevo en el próximo inicio.
 a avisar*. El ítem está siempre: dice **Buscar actualizaciones** o, si ya se sabe que hay una versión nueva, **Actualizar
 Runik**. En el modo para no videntes está en *Más opciones*. Contesta que Runik está actualizado, que hay una versión
 nueva o que no se pudo comprobar. Es `xVersion.buscar()`: borra la clave `dia` de los ajustes de `actualizador.cpp` y
-llama a `revisarDelDia()`, así que anda también con las APK anteriores. F5 vale solo en la pantalla de Runik, porque las
+llama a `revisarDelDia()`, así que anda también con las APK anteriores. Abajo de la
+pantalla principal se ve qué versión de runik-start está abierta. F5 vale solo en la pantalla de Runik, porque las
 aplicaciones tienen el suyo. En las ventanas 2 y 3 y en la PC muestra el enlace a la página de descargas.
 
 Android pide confirmar la instalación y, la primera vez, permitir que Runik instale aplicaciones.
@@ -52,3 +53,22 @@ compilar otra APK. El `Main.qml` de la APK tiene el mismo contenido, pero no se 
 
 Para publicar una GUI: `bash cambiar_version.sh`, `bash copiar_a_runik_start.sh` y push de los dos repositorios.
 El script copia también `UsuarioRunik.qml`, que `Main.qml` necesita al lado (y a `../juegos/comun`, si está).
+
+## Versión de cada aplicación
+
+Cuando se escribe una dirección o un código, Runik mira si la carpeta `<repo>-main` está en el equipo:
+
+- **No está:** el botón dice **Descargar**, Cargar queda apagado y Enter la baja sin preguntar.
+- **Está:** consulta los últimos 30 commits de `main` en la API de GitHub y dice si es la última versión o cuáles son los
+  cambios (el primer renglón de cada commit: conviene que se entienda). Enter pregunta ¿Cargar o Actualizar?
+
+Runik anota al descargar el commit de cada carpeta (ajustes, grupo `versiones-apps`). Si la carpeta es de antes, compara
+los `.qml`, `.js`, `.txt` y `.md` con las firmas de git; los `.json` no, porque las aplicaciones guardan datos ahí. En ese
+caso muestra los últimos cambios, sin saber cuáles exactamente faltan. GitHub permite 60 consultas por hora sin cuenta: si
+se pasa, avisa que no se pudo comprobar. Ver `revisarApp()` en `Main.qml` y `node pruebas/versiones.js`.
+
+## Teclado en la pantalla de Runik
+
+Tab y Shift+Tab recorren todo lo que tenga `activeFocusOnTab`, solo dentro de lo que está abierto (`moverFoco()`). Un botón
+nuevo que no sea `BotonVerde` ni `BotonRedondo` tiene que poner esa propiedad y `Keys.onPressed` con `app.esElegir(e)`, y
+un diálogo nuevo tiene que estar en `panelAbierto()`. Escape sale del campo de texto; fuera de él pregunta si cerrar.

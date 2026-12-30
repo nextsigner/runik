@@ -8,7 +8,7 @@ const p = n => { const i = v.indexOf('property var ' + n + ': {') >= 0 ? v.index
 function armar({ red = true, nueva = '', ventana = 1, os = 'android', yaRevisado = true }) {
     const aj = { dia: yaRevisado ? 'hoy' : '' }, c = { visible: false, consulta: '', estado: '', nueva: '', consultas: 0, abierto: '',
         Qt: { platform: { os }, openUrlExternally: u => c.abierto = u },
-        cfgActualizador: { setValue: (k, x) => aj[k] = x, value: k => aj[k], sync() {} }, tTopeBusqueda: { restart() {}, stop() {} },
+        cfgActualizador: { setValue: (k, x) => aj[k] = x, value: k => aj[k], sync() {} }, xAutoAbrir: { abierto: false }, tTopeBusqueda: { restart() {}, stop() {} },
         app: { hayActualizador: ventana <= 1, revisandoVersion: false, versionNueva: '', nInstancia: ventana, seguirInicio() {}, urlReleasesRunik: 'U' },
         actualizador: { version: 'v1', error: '', cancelar() {}, noAvisarMas() {}, actualizar() { c.estado = 'descargando' },
             revisarDelDia() { if (aj.dia === 'hoy') return; c.consultas++; if (red) { aj.dia = 'hoy'; c.app.versionNueva = c.nueva = nueva } } } }
@@ -24,5 +24,5 @@ c.visible = false; c.buscar(); assert(c.visible && c.consultas === 1 && c._opcio
 c = armar({ red: false }); c.buscar(); c.terminarBusqueda(); assert(c._titulo().includes('No se pudo')); c.elegir('Probar de nuevo'); assert(c.visible && c.consultas === 2)
 c = armar({ ventana: 2 }); c.buscar(); assert(c._titulo().includes('ventana principal') && !c.consultas); c.elegir('Página de descargas'); assert.strictEqual(c.abierto, 'U/latest')
 c = armar({ os: 'linux' }); c.buscar(); assert(c._titulo().includes('página de descargas'))
-c = armar({}); c.app.revisandoVersion = true; c.buscar(); assert(!c.visible)                                   // al iniciar no se mete
+c = armar({}); c.app.revisandoVersion = true; c.buscar(); c.terminarBusqueda(); let siguio = 0; c.app.seguirInicio = () => siguio++; c.elegir('Listo'); assert.strictEqual(siguio, 1)   // F5 mientras arranca
 console.log('Buscar actualizaciones: bien')
