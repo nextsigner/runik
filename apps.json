@@ -4,5 +4,6 @@
     { "id": "juegos", "nombre": "Juegos", "url": "https://github.com/nextsigner/juegos", "descripcion": "Truco, Burako, Ruleta, Jodete, Escoba y más" },
     { "id": "ss", "nombre": "Sistema Solar", "url": "https://github.com/nextsigner/sistema-solar", "descripcion": "El sistema solar en 3D" },
     { "id": "Movete", "nombre": "Movete", "url": "https://github.com/nextsigner/movete", "descripcion": "Registro de actividades y rutinas" },
-    { "id": "lldm", "nombre": "La Lechuza de Minerva", "url": "https://github.com/nextsigner/la-lechuza-de-minerva", "descripcion": "Filosofía: conceptos, biografías e historia" }
+    { "id": "lldm", "nombre": "La Lechuza de Minerva", "url": "https://github.com/nextsigner/la-lechuza-de-minerva", "descripcion": "Filosofía: conceptos, biografías e historia" },
+    { "id": "judo", "nombre": "Judo por cinturones", "url": "https://github.com/nextsigner/judo", "descripcion": "91 técnicas de judo en 3D, explicadas con voz" }
 ]
