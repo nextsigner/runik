@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/">
         <file>Main.qml</file>
+        <file>Atajos.qml</file>
         <file>logo.png</file>
         <file>apps.json</file>
         <file>ejemplos.json</file>

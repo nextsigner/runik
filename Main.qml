@@ -4403,7 +4403,14 @@ Window {
         pedirCommits(a.url, function(lista){ if(lista && lista.length>0)b.sha=lista[0].sha })
     }
     // Si GitHub todavía no contestó queda vacío, y la próxima vez se comparan los archivos
-    function guardarBajada(nombre){ guardarSha(nombre, app.bajada.nombre===nombre?app.bajada.sha:'') }
+    function guardarBajada(nombre){
+        guardarSha(nombre, app.bajada.nombre===nombre?app.bajada.sha:'')
+        // De qué repositorio es: lo usa F5 dentro de la app (Atajos.qml)
+        let u=(''+unikObj.uUrl).replace(/\/+$/, '')
+        if(u.indexOf('https://github.com/')===0)cfgUrls.setValue(nombre, u)
+        cfgUrls.sync()
+    }
+    Settings{ id: cfgUrls; category: 'urls-apps' }
     // Los últimos 30 commits de main, del más nuevo al más viejo, o null. GitHub da 60 consultas por hora:
     // la respuesta sirve por 2 minutos
     property var commitsLeidos: ({})

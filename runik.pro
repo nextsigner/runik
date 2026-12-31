@@ -32,6 +32,7 @@ SOURCES += \
         accesibilidad.cpp \
         actualizador.cpp \
         androidshare.cpp \
+        atajos.cpp \
         dispositivo.cpp \
         instancias.cpp \
         main.cpp \
@@ -71,6 +72,7 @@ HEADERS += \
     accesibilidad.h \
     actualizador.h \
     androidshare.h \
+    atajos.h \
     dispositivo.h \
     instancias.h \
     plugins.h \

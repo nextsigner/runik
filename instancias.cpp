@@ -2,13 +2,19 @@
 
 #include <QCoreApplication>
 #include <QDebug>
+#include <QDir>
 #include <QFile>
+#include <QFileSystemWatcher>
 #include <QProcess>
 #include <QTimer>
 #include <QGuiApplication>
 #include <QScreen>
 #include <QWindow>
 #include <QVariantMap>
+
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+#include <signal.h>
+#endif
 
 #ifdef Q_OS_ANDROID
 #include <QJniObject>
@@ -60,6 +66,20 @@ Instancias::Instancias(QObject *parent) : QObject(parent)
         }
     }
 #endif
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    // Runik Linux reparte el ancho entre las instancias. Antes de mover las ventanas escribe este archivo:
+    // una ventana en pantalla completa no se puede mover
+    const QString reparto = qEnvironmentVariable("XDG_RUNTIME_DIR") + QStringLiteral("/mosaico");
+    if (QFile::exists(reparto)) {
+        auto *v = new QFileSystemWatcher({reparto}, this);
+        connect(v, &QFileSystemWatcher::fileChanged, this, []() {
+            const QWindowList ventanas = QGuiApplication::topLevelWindows();
+            for (QWindow *w : ventanas)
+                if (w->isVisible() && w->visibility() == QWindow::FullScreen)
+                    w->setVisibility(QWindow::Windowed);
+        });
+    }
+#endif
     qDebug() << "[Instancias] Runik instancia número" << m_numero;
 }
 
@@ -93,12 +113,12 @@ int Instancias::elegirRanura()
     // Todas ocupadas: se reemplaza la 2 (o la 3 si estamos en la 2)
     return m_numero == 2 ? 3 : 2;
 #else
-    // En escritorio no hay ranuras fijas: cada pedido es un proceso nuevo
-    static int siguiente = 1;
-    ++siguiente;
-    if (siguiente == m_numero)
-        ++siguiente;
-    return siguiente;
+    // En escritorio cada ranura es un proceso: la primera libre, y la 1 al final (es la pantalla de Runik)
+    for (int n : {2, 3, 4, 1})
+        if (n != m_numero && pidDeRanura(n) <= 0)
+            return n;
+    qWarning() << "[Instancias] Ya hay 4 ventanas abiertas";
+    return 0;
 #endif
 }
 
@@ -228,6 +248,8 @@ int Instancias::abrirVentana(const QString &param, int pantalla, int ranura, con
     }
     if (ranura == 0)
         ranura = elegirRanura();
+    if (ranura <= 0)
+        return 0;
 #ifdef Q_OS_ANDROID
     if (ranura < 2 || ranura > maximo()) {
         qWarning() << "[Instancias] Ranura no válida:" << ranura << "(usar 2 a" << maximo() << ")";
@@ -331,6 +353,25 @@ int Instancias::pidDeRanura(int ranura)
             return info.getField<jint>("pid");
     }
     env.checkAndClearExceptions();
+#elif defined(Q_OS_LINUX)
+    const QByteArray programa = QCoreApplication::applicationFilePath().toUtf8();
+    const QByteArray marca = "-instancia=" + QByteArray::number(ranura);
+    const QStringList procesos = QDir(QStringLiteral("/proc")).entryList(QDir::Dirs);
+    for (const QString &p : procesos) {
+        bool ok = false;
+        const int pid = p.toInt(&ok);
+        QFile f(QStringLiteral("/proc/%1/cmdline").arg(p));
+        if (!ok || pid == QCoreApplication::applicationPid() || !f.open(QIODevice::ReadOnly))
+            continue;
+        const QList<QByteArray> args = f.readAll().split('\0');
+        if (args.first() != programa)
+            continue;
+        bool numerada = false;
+        for (const QByteArray &a : args)
+            numerada = numerada || a.startsWith("-instancia=");
+        if (args.contains(marca) || (ranura == 1 && !numerada))
+            return pid;
+    }
 #else
     Q_UNUSED(ranura)
 #endif
@@ -360,6 +401,14 @@ void Instancias::cerrar(int ranura)
     const int pid = pidDeRanura(ranura);
     if (pid > 0)
         ::kill(pid, SIGKILL);
+#elif defined(Q_OS_LINUX)
+    if (ranura == m_numero) {
+        QCoreApplication::quit();
+        return;
+    }
+    const int pid = pidDeRanura(ranura);
+    if (pid > 0)
+        ::kill(pid, SIGTERM);
 #else
     Q_UNUSED(ranura)
 #endif

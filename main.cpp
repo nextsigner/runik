@@ -4,6 +4,7 @@
 #include <QSurfaceFormat>
 #include <QQuickWindow> // <-- Asegúrate de incluir esto
 
+#include "atajos.h"
 #include "ul.h"
 #include "qmlclipboardadapter.h"
 #include "qmlerrorlogger.h"
@@ -93,10 +94,18 @@ int main(int argc, char *argv[])
 
     // Varias instancias de Runik a la vez (ranuras 2 y 3): ver INSTANCIAS.md
     Instancias instancias;
+#ifndef Q_OS_ANDROID
+    // Una app_id por instancia ("runik-1", "runik-2"...): el escritorio las distingue para ponerlas una al lado de la otra
+    QGuiApplication::setDesktopFileName(QStringLiteral("runik-%1").arg(instancias.numero()));
+#endif
     engine.rootContext()->setContextProperty("instancias", &instancias);
     // Escritorio: con -pantalla=N las ventanas de esta instancia van a esa pantalla
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreated, &instancias,
                      [&instancias](QObject *obj, const QUrl &) { instancias.ubicarVentana(obj); });
+
+    // Escape y F5 en todas las apps: ver ATAJOS.md
+    Atajos atajos(&engine);
+    engine.rootContext()->setContextProperty("atajos", &atajos);
 
     // Vibración, pantalla encendida, brillo y permiso de GPS: ver DISPOSITIVO.md
     Dispositivo dispositivo;

@@ -1,4 +1,6 @@
 #include "ul.h"
+#include <QWindow>
+#include <QGuiApplication>
 #include <QVariant>
 
 #include <JlCompress.h> // O #include <quazip/JlCompress.h> según tu instalación
@@ -480,8 +482,17 @@ void UL::reiniciar(const QString &param)
         QStringList a;
         if (!param.isEmpty())
             a << QStringLiteral("-runik_param=") + param;
+        // La misma ranura: si no, la ventana 2 volvería como si fuera la 1
+        for (const QString &x : QCoreApplication::arguments())
+            if (x.startsWith(QStringLiteral("-instancia=")))
+                a << x;
         QProcess::startDetached(QCoreApplication::applicationFilePath(), a);
-        QCoreApplication::quit();
+        // Las ventanas se cierran para que la app guarde lo suyo en onClosing. Con quit(), una app que
+        // rechaza el cierre (porque vuelve un paso atrás) dejaría vivo este proceso junto con el nuevo
+        const QWindowList ventanas = QGuiApplication::topLevelWindows();
+        for (QWindow *w : ventanas)
+            w->close();
+        QCoreApplication::exit(0);
 #endif
     });
 }

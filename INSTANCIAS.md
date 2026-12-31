@@ -54,8 +54,14 @@ preguntar antes: `if (typeof instancias !== 'undefined') ...`
 ## Escritorio (GNU/Linux)
 
 `instancias.abrir...` lanza otro proceso de Runik con
-`-runik_param=folder=...` (o `git=...`) y `-instancia=N`. No hay límite de
-ranuras en escritorio.
+`-runik_param=folder=...` (o `git=...`) y `-instancia=N`. Hay hasta 4 ventanas:
+se usa la primera ranura libre, y si no queda ninguna `abrir...` devuelve 0.
+`estaAbierta()` y `cerrar()` también funcionan.
+
+La app_id de cada ventana es `runik-N`. En Runik Linux el programa `mosaico` las usa
+para repartir el ancho de la pantalla: 1 ventana entera, 2 mitades, 3 tercios, 4
+cuartos. Al cerrar una, las demás se agrandan. Antes de moverlas, `mosaico` escribe
+`$XDG_RUNTIME_DIR/mosaico` y Runik saca sus ventanas de pantalla completa.
 
 ## A tener en cuenta
 
