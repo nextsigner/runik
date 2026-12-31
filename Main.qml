@@ -4552,7 +4552,8 @@ Window {
         app.autoCargada=true
         // Mientras tanto se pudo haber abierto un enlace
         if(app.qmlAbierto || xDescarga.enCurso || xVersion.visible)return
-        if(!apps.autoLoad || Qt.application.arguments.indexOf('-dev')>=0 || tiAppId.text.trim()==='')return
+        // -volver: Runik Linux lo abre así cuando se cierra una app, para volver a esta pantalla
+        if(!apps.autoLoad || Qt.application.arguments.indexOf('-dev')>=0 || Qt.application.arguments.indexOf('-volver')>=0 || tiAppId.text.trim()==='')return
         // Antes de abrirla avisa y espera, por si se quiere cancelar
         if(app.nv)guiNV.ofrecerUltima()
         else xAutoAbrir.empezar()

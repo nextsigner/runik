@@ -56,7 +56,7 @@ Item {
 | `accesibilidad.activo` | `true` si la accesibilidad de Qt está encendida. |
 | `accesibilidad.anunciar(texto)` | TalkBack dice el texto (ej.: "Foto guardada"). |
 | `accesibilidad.abrirAjustes()` | Abre Ajustes → Accesibilidad de Android. |
-| `accesibilidad.decir(texto)` | Lo dice en voz alta con la voz de Android (TextToSpeech), **aunque TalkBack esté apagado**. Corta lo que se estaba diciendo. |
+| `accesibilidad.decir(texto)` | Lo dice en voz alta con la voz de Android (TextToSpeech), **aunque TalkBack esté apagado**. En escritorio usa la voz del sistema (en Runik Linux, una en español que no necesita internet). Corta lo que se estaba diciendo. |
 | `accesibilidad.callar()` | Corta la voz. |
 
 Para que la app también funcione fuera de Runik, conviene preguntar antes si existe:

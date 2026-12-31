@@ -10,6 +10,19 @@
 #include <QJniObject>
 #include <QJniEnvironment>
 #include <QCoreApplication>
+#else
+#include <QTextToSpeech>
+#endif
+
+#ifndef Q_OS_ANDROID
+// En escritorio, la voz del sistema (QTextToSpeech). En Runik Linux es la de vozd. Se crea la primera vez que hace falta
+static QTextToSpeech *voz(bool crear)
+{
+    static QTextToSpeech *v = nullptr;
+    if (!v && crear && QTextToSpeech::availableEngines().size() > 0)
+        v = new QTextToSpeech(qApp);
+    return v;
+}
 #endif
 
 #ifdef Q_OS_ANDROID
@@ -249,7 +262,12 @@ void Accesibilidad::decir(const QString &texto)
         }
     });
 #else
-    qDebug() << "[Accesibilidad] decir:" << texto;
+    if (QTextToSpeech *v = voz(true)) {
+        v->stop();
+        v->say(texto);
+    } else {
+        qDebug() << "[Accesibilidad] No hay voz para decir:" << texto;
+    }
 #endif
 }
 
@@ -263,6 +281,9 @@ void Accesibilidad::callar()
         s_voz.callMethod<jint>("stop", "()I");
         env.checkAndClearExceptions();
     });
+#else
+    if (QTextToSpeech *v = voz(false))
+        v->stop();
 #endif
 }
 
